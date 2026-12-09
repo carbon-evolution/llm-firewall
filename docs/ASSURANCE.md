@@ -229,7 +229,7 @@ These are open. Most are tracked as recommendations in SECURITY.md.
 | Evidence | Where |
 |---|---|
 | Unit and integration tests (`cargo test --all --all-features`) | `crates/*/src`, `crates/*/tests`, run by [`ci.yml`](../.github/workflows/ci.yml) |
-| Statement coverage, printed on every PR (90.4% of lines, 89.5% of regions, all features, 2026-12-10) | `coverage` job in [`ci.yml`](../.github/workflows/ci.yml) |
+| Statement coverage, printed on every PR (CI on Linux, all features, 2026-12-10: 89.8% of lines, 89.3% of regions) | `coverage` job in [`ci.yml`](../.github/workflows/ci.yml) |
 | Fuzzing of all untrusted-input parsers | [`fuzz.yml`](../.github/workflows/fuzz.yml), [`docs/fuzzing.md`](fuzzing.md) |
 | Static analysis | CodeQL ([`codeql.yml`](../.github/workflows/codeql.yml)), clippy `-D warnings` |
 | Dependency policy and advisories | cargo-deny ([`deny.toml`](../deny.toml)), Dependabot |

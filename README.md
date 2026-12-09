@@ -1372,7 +1372,7 @@ The next levels build on passing. Full criteria: [silver](https://www.bestpracti
 | Dependencies listed, monitored (Dependabot) and easy to update | ✅ In place |
 | Private vulnerability reporting; credit for reporters; documented response process | 🟡 Partly |
 | Automated integration tests in CI; tests added for new features | ✅ In place |
-| Statement coverage of 80% or more (`cargo llvm-cov` in CI on every PR) | ✅ In place (measured: 90.4% of lines, 89.5% of regions) |
+| Statement coverage of 80% or more (`cargo llvm-cov` in CI on every PR) | ✅ In place (measured in CI: 89.8% of lines, 89.3% of regions) |
 | Signed releases | ✅ In place |
 | Input validation of untrusted input; hardening (e.g. security headers) | 🟡 Partly |
 
@@ -1384,7 +1384,7 @@ The next levels build on passing. Full criteria: [silver](https://www.bestpracti
 | Every change reviewed by a second person, with documented review standards | ⬜ To do |
 | Copyright and SPDX license notice in every source file | 🟡 Partly (48 of the `.rs` files still lack the header) |
 | Reproducible builds | ⬜ To do |
-| Statement coverage of 90% and branch coverage of 80% | 🟡 Partly (90.4% of lines; branch coverage not measured yet) |
+| Statement coverage of 90% and branch coverage of 80% | ⬜ To do (89.8% of lines in CI, just under 90%; branch coverage not measured yet) |
 | Independent security review in the last 5 years | ⬜ To do |
 | Two-factor authentication required for maintainers | 🟡 Partly |
 | Continuous integration and dynamic analysis with assertions | ✅ In place |
