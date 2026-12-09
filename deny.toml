@@ -15,20 +15,6 @@ ignore = [
     # optional `ml` feature via candle-core -> gemm; current gemm/candle releases
     # still depend on it and RustSec lists no maintained replacement upstream.
     { id = "RUSTSEC-2024-0436", reason = "paste: transitive proc-macro via candle/gemm (ml feature), no upstream fix" },
-    # zip 1.x comes only from the optional `ml` feature via candle-core 0.8.4.
-    # All three advisories are in archive *extraction* (ZipArchive::extract /
-    # ZipStreamReader::extract). candle-core only opens and reads entries
-    # (npy/pickle loaders) and writes .npz; it never extracts, and
-    # llm-firewall loads its models from .safetensors. Fixed only in zip >= 9;
-    # even the latest candle (0.11) requires zip ^8.6. Remove these when
-    # candle moves to zip >= 9.
-    { id = "RUSTSEC-2026-0367", reason = "zip extract SUID/SGID: extract() unused (candle only reads entries; ml feature); fix needs zip>=9, unreachable via candle" },
-    { id = "RUSTSEC-2026-0368", reason = "zip extract symlink escape: extract() unused (candle only reads entries; ml feature); fix needs zip>=9, unreachable via candle" },
-    { id = "RUSTSEC-2026-0369", reason = "zip extract permissions via symlink: extract() unused (candle only reads entries; ml feature); fix needs zip>=9, unreachable via candle" },
-    { id = "RUSTSEC-2026-0429", reason = "zip extract abort on large symlink entry: extract() unused (candle only reads npy/npz entries; ml feature); fix needs zip>=9, unreachable via candle" },
-    { id = "RUSTSEC-2025-0168", reason = "zip extract path canonicalization: extract() unused (candle only reads entries; ml feature); fix needs zip>=9, unreachable via candle" },
-    { id = "RUSTSEC-2026-0545", reason = "zip AES entries unauthenticated: candle never opens encrypted archives (npy/npz only; ml feature); fix needs zip>=9, unreachable via candle" },
-    { id = "RUSTSEC-2026-0548", reason = "zip ZipStreamReader header-name differential: candle uses ZipArchive, not ZipStreamReader (ml feature); fix needs zip>=9, unreachable via candle" },
 ]
 
 [licenses]
@@ -43,6 +29,7 @@ allow = [
     "Unicode-3.0",
     "MPL-2.0",             # option-ext (via dirs)
     "CDLA-Permissive-2.0", # webpki-roots (Mozilla CA bundle data)
+    "Zlib",                # foldhash (via hashbrown, candle 0.11); OSI-approved, permissive
 ]
 confidence-threshold = 0.93
 
