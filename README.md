@@ -15,6 +15,7 @@ A pure-Rust **firewall for LLMs and the agents built on them**. Two layers, one 
 [![CodeQL](https://github.com/carbon-evolution/llm-firewall/actions/workflows/codeql.yml/badge.svg)](https://github.com/carbon-evolution/llm-firewall/actions/workflows/codeql.yml)
 [![Malware scan](https://github.com/carbon-evolution/llm-firewall/actions/workflows/malware.yml/badge.svg)](https://github.com/carbon-evolution/llm-firewall/actions/workflows/malware.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/carbon-evolution/llm-firewall/badge)](https://scorecard.dev/viewer/?uri=github.com/carbon-evolution/llm-firewall)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17875/badge)](https://www.bestpractices.dev/projects/17875)
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue)
 ![Release](https://img.shields.io/github/v/release/carbon-evolution/llm-firewall?sort=semver)
 ![GHCR](https://img.shields.io/badge/ghcr.io-container-2496ed?logo=docker&logoColor=white)
