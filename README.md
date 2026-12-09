@@ -15,6 +15,7 @@ A pure-Rust **firewall for LLMs and the agents built on them**. Two layers, one 
 [![CodeQL](https://github.com/carbon-evolution/llm-firewall/actions/workflows/codeql.yml/badge.svg)](https://github.com/carbon-evolution/llm-firewall/actions/workflows/codeql.yml)
 [![Malware scan](https://github.com/carbon-evolution/llm-firewall/actions/workflows/malware.yml/badge.svg)](https://github.com/carbon-evolution/llm-firewall/actions/workflows/malware.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/carbon-evolution/llm-firewall/badge)](https://scorecard.dev/viewer/?uri=github.com/carbon-evolution/llm-firewall)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17875/badge)](https://www.bestpractices.dev/projects/17875)
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue)
 ![Release](https://img.shields.io/github/v/release/carbon-evolution/llm-firewall?sort=semver)
 ![GHCR](https://img.shields.io/badge/ghcr.io-container-2496ed?logo=docker&logoColor=white)
@@ -1334,6 +1335,56 @@ Design records for every decision — including the ones that were measured and 
 [`docs/superpowers/specs/`](docs/superpowers/specs/).
 
 ---
+
+## OpenSSF Best Practices
+
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17875/badge)](https://www.bestpractices.dev/projects/17875)
+
+This project **meets the passing level** of the
+[OpenSSF Best Practices Badge](https://www.bestpractices.dev/projects/17875) (awarded 2026-12-09): all passing criteria are answered with evidence
+from this repository. In short: an OSI-approved license, public version control, documented build and tests run
+in CI on every pull request, a test policy, a private vulnerability-reporting process ([SECURITY.md](SECURITY.md)),
+CodeQL static analysis, dependency and secret scanning with no open alerts, and dynamic analysis
+(cargo-fuzz targets in CI).
+
+<details>
+<summary><b>Silver and gold: what they require and where this project stands</b></summary>
+
+The next levels build on passing. Full criteria: [silver](https://www.bestpractices.dev/projects/17875/silver) · [gold](https://www.bestpractices.dev/projects/17875/gold).
+
+**Silver**
+
+| Requirement | Status |
+|---|---|
+| Governance document, code of conduct, roles and responsibilities, access continuity, DCO for contributions | ⬜ To do |
+| Bus factor of 2 or more (more than one person able to carry on the project) | ⬜ To do |
+| Documentation: quick start | ✅ In place |
+| Documentation: architecture | ✅ In place |
+| Documentation: roadmap for the next year | ⬜ To do |
+| Documentation: security requirements and an assurance case (threat model and why it holds) | ⬜ To do |
+| Coding standards documented and enforced by tools in CI | ✅ In place |
+| Dependencies listed, monitored (Dependabot) and easy to update | ✅ In place |
+| Private vulnerability reporting; credit for reporters; documented response process | 🟡 Partly |
+| Automated integration tests in CI; tests added for new features | ✅ In place |
+| Statement coverage of 80% or more | ⬜ To do (not measured yet) |
+| Signed releases | ✅ In place |
+| Input validation of untrusted input; hardening (e.g. security headers) | 🟡 Partly |
+
+**Gold**
+
+| Requirement | Status |
+|---|---|
+| Two or more unassociated significant contributors; bus factor of 2 or more | ⬜ To do |
+| Every change reviewed by a second person, with documented review standards | ⬜ To do |
+| Copyright and SPDX license notice in every source file | ✅ In place |
+| Reproducible builds | ⬜ To do |
+| Statement coverage of 90% and branch coverage of 80% | ⬜ To do |
+| Independent security review in the last 5 years | ⬜ To do |
+| Two-factor authentication required for maintainers | 🟡 Partly |
+| Continuous integration and dynamic analysis with assertions | ✅ In place |
+| Hardened project site (HTTPS, security headers) | ✅ In place (GitHub) |
+
+</details>
 
 ## License
 
