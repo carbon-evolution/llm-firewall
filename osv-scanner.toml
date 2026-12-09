@@ -1,0 +1,9 @@
+# osv-scanner configuration, also read by the OpenSSF Scorecard
+# "Vulnerabilities" check. Keep this in sync with the `ignore` list in
+# deny.toml: every entry needs an advisory ID and a reason.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0436"
+# Re-check before this date: if gemm/candle have dropped paste, remove this entry.
+ignoreUntil = 2027-06-30
+reason = "paste 1.0.15 is unmaintained (not a vulnerability). It is a compile-time proc-macro with no runtime code, pulled in only by the optional `ml` feature via candle-core 0.11 -> gemm 0.19. Those are the latest releases and still depend on paste, so there is no upstream fix. Also ignored in deny.toml."
