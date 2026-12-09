@@ -1347,6 +1347,10 @@ in CI on every pull request, a test policy, a private vulnerability-reporting pr
 CodeQL static analysis, dependency and secret scanning with no open alerts, and dynamic analysis
 (cargo-fuzz targets in CI).
 
+Project documents: [Code of conduct](CODE_OF_CONDUCT.md) · [Governance](GOVERNANCE.md) ·
+[Contributing](CONTRIBUTING.md) · [Security policy and assessment](SECURITY.md) ·
+[Security assurance case](docs/ASSURANCE.md).
+
 <details>
 <summary><b>Silver and gold: what they require and where this project stands</b></summary>
 
@@ -1356,17 +1360,19 @@ The next levels build on passing. Full criteria: [silver](https://www.bestpracti
 
 | Requirement | Status |
 |---|---|
-| Governance document, code of conduct, roles and responsibilities, access continuity, DCO for contributions | ⬜ To do |
+| Governance document, code of conduct, roles and responsibilities ([GOVERNANCE.md](GOVERNANCE.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)) | ✅ In place |
+| Access continuity (documented in [GOVERNANCE.md](GOVERNANCE.md); one account is still the single point of control) | 🟡 Partly |
+| DCO or equivalent sign-off for contributions | ⬜ To do |
 | Bus factor of 2 or more (more than one person able to carry on the project) | ⬜ To do |
 | Documentation: quick start | ✅ In place |
 | Documentation: architecture | ✅ In place |
 | Documentation: roadmap for the next year | ⬜ To do |
-| Documentation: security requirements and an assurance case (threat model and why it holds) | ⬜ To do |
+| Documentation: security requirements and an assurance case (threat model and why it holds) ([docs/ASSURANCE.md](docs/ASSURANCE.md)) | ✅ In place |
 | Coding standards documented and enforced by tools in CI | ✅ In place |
 | Dependencies listed, monitored (Dependabot) and easy to update | ✅ In place |
 | Private vulnerability reporting; credit for reporters; documented response process | 🟡 Partly |
 | Automated integration tests in CI; tests added for new features | ✅ In place |
-| Statement coverage of 80% or more | ⬜ To do (not measured yet) |
+| Statement coverage of 80% or more (`cargo llvm-cov` in CI on every PR) | ✅ In place (measured: 90.4% of lines, 89.5% of regions) |
 | Signed releases | ✅ In place |
 | Input validation of untrusted input; hardening (e.g. security headers) | 🟡 Partly |
 
@@ -1376,9 +1382,9 @@ The next levels build on passing. Full criteria: [silver](https://www.bestpracti
 |---|---|
 | Two or more unassociated significant contributors; bus factor of 2 or more | ⬜ To do |
 | Every change reviewed by a second person, with documented review standards | ⬜ To do |
-| Copyright and SPDX license notice in every source file | ✅ In place |
+| Copyright and SPDX license notice in every source file | 🟡 Partly (48 of the `.rs` files still lack the header) |
 | Reproducible builds | ⬜ To do |
-| Statement coverage of 90% and branch coverage of 80% | ⬜ To do |
+| Statement coverage of 90% and branch coverage of 80% | 🟡 Partly (90.4% of lines; branch coverage not measured yet) |
 | Independent security review in the last 5 years | ⬜ To do |
 | Two-factor authentication required for maintainers | 🟡 Partly |
 | Continuous integration and dynamic analysis with assertions | ✅ In place |

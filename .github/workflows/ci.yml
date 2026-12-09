@@ -32,6 +32,35 @@ jobs:
       - run: cargo clippy --all-targets --all-features -- -D warnings
       - run: cargo test --all --all-features
 
+  # Statement coverage of the whole workspace, printed in the job log and the run
+  # summary. Informational: no threshold fails the build yet.
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # dtolnay/rust-toolchain has no release tags; pinned to a master commit.
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master 2026-10-16
+        with:
+          toolchain: stable
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721 # v2.90.15
+        with:
+          tool: cargo-llvm-cov@0.9.3
+      # --all-features matches the test job (the `ml` tree already builds in CI).
+      - name: Measure coverage
+        run: |
+          cargo llvm-cov --workspace --all-features --summary-only | tee coverage.txt
+          {
+            echo '### Coverage (cargo llvm-cov, all features)'
+            echo '```'
+            grep -E '^(Filename|TOTAL)' coverage.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # Advisories (RustSec vulnerabilities + unmaintained crates), license
   # allowlist, duplicate/wildcard bans and allowed sources; policy in deny.toml.
   deny:

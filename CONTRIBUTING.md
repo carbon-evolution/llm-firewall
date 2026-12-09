@@ -2,6 +2,11 @@
 
 Thanks for your interest in the LLM Firewall!
 
+Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md). How decisions
+are made, the maintainer and contributor roles, and how to become a maintainer are in
+[GOVERNANCE.md](GOVERNANCE.md). Report vulnerabilities privately as described in
+[SECURITY.md](SECURITY.md); the security design is argued in [docs/ASSURANCE.md](docs/ASSURANCE.md).
+
 ## Development
 
 ```bash
@@ -42,6 +47,10 @@ See [docs/fuzzing.md](docs/fuzzing.md) for the targets and how to reproduce a cr
 
 ## Pull requests
 
+- Open an issue first for a non-trivial change, and reference it in the PR (`Fixes #N`).
+- CI must pass, including the `coverage` job, which prints statement coverage (`cargo llvm-cov`;
+  run `cargo llvm-cov --workspace --all-features --summary-only` locally).
+- Commits to `main` must be signed.
 - Keep PRs focused. Describe the change and how you verified it.
 - Include tests for new behavior.
 - Commits are squashed or merged as-is; keep messages clear.

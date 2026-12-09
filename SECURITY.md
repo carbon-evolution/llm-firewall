@@ -47,6 +47,10 @@ This project is a **defensive** tool — a firewall for LLM traffic. Relevant re
 
 ## Security assessment
 
+The threat model, trust boundaries, design principles and residual risks are argued in the
+**[security assurance case](docs/ASSURANCE.md)**; the assessment below holds the detailed, rated
+findings it builds on.
+
 *Assessed 2026-10-18 against commit `9d4039f` (`main`, after #22 and #23); findings since fixed are
 marked ✅ with the PR that fixed them (#34, #35, and the scanning-coverage fix referred to as "this
 PR"). Re-assess after major changes; the automated controls at the end run continuously.*
