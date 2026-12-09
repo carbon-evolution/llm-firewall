@@ -14,6 +14,7 @@ ignore = [
     # paste is a compile-time proc-macro (no runtime code) pulled in only by the
     # optional `ml` feature via candle-core -> gemm; current gemm/candle releases
     # still depend on it and RustSec lists no maintained replacement upstream.
+    # Mirrored in osv-scanner.toml (read by the Scorecard Vulnerabilities check).
     { id = "RUSTSEC-2024-0436", reason = "paste: transitive proc-macro via candle/gemm (ml feature), no upstream fix" },
 ]
 
