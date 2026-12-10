@@ -5,6 +5,8 @@ All notable changes to this project are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
 ### Changed (breaking)
 - **The proxy binds `127.0.0.1:8080` by default** (it was `0.0.0.0:8080`), in both the code default
   and `firewall.yaml` (#64). The listener has no authentication or TLS, so exposing it is now an
@@ -123,6 +125,7 @@ reverse proxy) with a standardized head-to-head benchmark.
 ### Deploy
 - Multi-stage Dockerfile and Kubernetes sidecar manifest.
 
+[0.4.0]: https://github.com/carbon-evolution/llm-firewall/releases/tag/v0.4.0
 [0.3.0]: https://github.com/carbon-evolution/llm-firewall/releases/tag/v0.3.0
 [0.2.0]: https://github.com/carbon-evolution/llm-firewall/releases/tag/v0.2.0
 [0.1.0]: https://github.com/carbon-evolution/llm-firewall/releases/tag/v0.1.0
