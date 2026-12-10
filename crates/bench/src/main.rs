@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Arthur Lin (carbon-evolution)
 
+#![forbid(unsafe_code)]
+
 mod agent_dataset;
 mod agent_eval;
 mod agent_guard;

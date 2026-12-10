@@ -63,6 +63,13 @@ mod ml {
 
             let tokenizer = Tokenizer::from_file(format!("{dir}/tokenizer.json"))
                 .map_err(|e| anyhow::anyhow!("load tokenizer: {e}"))?;
+            // SAFETY: `from_mmaped_safetensors` is `unsafe` because the weights are
+            // memory-mapped, and mutating or truncating a file while it is mapped is
+            // undefined behaviour. The file is operator-controlled (trust boundary B4 in
+            // docs/ASSURANCE.md), opened read-only, and loaded once at startup; nothing in
+            // this process writes to it. The deployment must keep the model directory
+            // read-only to the service user so no other process can change it while mapped.
+            // `.safetensors` is a plain tensor container and cannot execute code on load.
             let vb = unsafe {
                 VarBuilder::from_mmaped_safetensors(
                     &[format!("{dir}/model.safetensors")],

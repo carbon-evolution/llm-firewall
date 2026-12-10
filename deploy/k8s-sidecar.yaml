@@ -19,10 +19,11 @@ spec:
               value: "http://localhost:8080/v1"
         - name: llm-firewall
           image: ghcr.io/carbon-evolution/llm-firewall:latest
-          ports:
-            - containerPort: 8080
           env:
+            # The app reaches the sidecar over the pod's shared localhost, so bind
+            # loopback only (overrides the image's 0.0.0.0 default): the listener has
+            # no auth/TLS and should not be reachable from other pods.
             - name: LLM_FW_BIND
-              value: "0.0.0.0:8080"
+              value: "127.0.0.1:8080"
             - name: LLM_FW_OPENAI_BASE
               value: "https://api.openai.com"

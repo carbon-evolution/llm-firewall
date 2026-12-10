@@ -34,6 +34,12 @@ fn default_judge_timeout() -> u64 {
 fn default_max_span() -> usize {
     4096
 }
+fn default_mcp_connect_timeout() -> u64 {
+    1000
+}
+fn default_mcp_timeout() -> u64 {
+    5000
+}
 
 /// Optional local-model escalation tier. Off unless a model is actually available.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -139,6 +145,13 @@ pub struct Config {
     /// Optional local-model escalation tier. Off by default.
     #[serde(default)]
     pub judge: JudgeCfg,
+    /// `agentfw mcp`: milliseconds to connect to the daemon before failing open.
+    #[serde(default = "default_mcp_connect_timeout")]
+    pub mcp_connect_timeout_ms: u64,
+    /// `agentfw mcp`: milliseconds for the whole manifest check (connect, send,
+    /// verdict) before failing open. The `tools/list` reply is held while it runs.
+    #[serde(default = "default_mcp_timeout")]
+    pub mcp_timeout_ms: u64,
 }
 
 impl Default for Config {
@@ -153,6 +166,8 @@ impl Default for Config {
             deterministic_timeout_ms: default_timeout_ms(),
             max_body_bytes: default_max_body_bytes(),
             judge: JudgeCfg::default(),
+            mcp_connect_timeout_ms: default_mcp_connect_timeout(),
+            mcp_timeout_ms: default_mcp_timeout(),
         }
     }
 }
@@ -173,6 +188,13 @@ impl Config {
              The daemon holds session data and taint state and must never be reachable off-host.",
             self.bind
         );
+        anyhow::ensure!(
+            self.mcp_connect_timeout_ms > 0 && self.mcp_timeout_ms > 0,
+            "mcp_connect_timeout_ms and mcp_timeout_ms must be > 0 (a zero timeout would fail \
+             every manifest check open); got {} and {}",
+            self.mcp_connect_timeout_ms,
+            self.mcp_timeout_ms
+        );
         // Only enforced when the judge is actually enabled: a disabled judge with a
         // silly timeout or a non-loopback URL sitting in a config file must not
         // stop the daemon from booting. Most installs will never turn this on.
@@ -192,6 +214,15 @@ impl Config {
             );
         }
         Ok(())
+    }
+
+    /// The daemon's `/mcp` URL for `agentfw mcp` (IPv6 literals bracketed).
+    pub fn daemon_mcp_url(&self) -> String {
+        if self.bind.contains(':') {
+            format!("http://[{}]:{}/mcp", self.bind, self.port)
+        } else {
+            format!("http://{}:{}/mcp", self.bind, self.port)
+        }
     }
 
     /// `~/.agentfw`, created if absent.
@@ -334,6 +365,36 @@ mod tests {
                 .unwrap_or_else(|e| panic!("expected {url:?} to be accepted, got: {e}"));
             assert!(c.judge.enabled);
         }
+    }
+
+    // --- #64: MCP relay timeouts ---
+
+    #[test]
+    fn mcp_timeouts_have_defaults_and_parse() {
+        let c = Config::default();
+        assert_eq!(c.mcp_connect_timeout_ms, 1000);
+        assert_eq!(c.mcp_timeout_ms, 5000);
+        let c = Config::from_yaml("mcp_connect_timeout_ms: 250\nmcp_timeout_ms: 2000\n").unwrap();
+        assert_eq!(c.mcp_connect_timeout_ms, 250);
+        assert_eq!(c.mcp_timeout_ms, 2000);
+    }
+
+    #[test]
+    fn a_zero_mcp_timeout_is_rejected() {
+        for y in ["mcp_timeout_ms: 0\n", "mcp_connect_timeout_ms: 0\n"] {
+            let err = Config::from_yaml(y).unwrap_err().to_string();
+            assert!(err.contains("> 0"), "{y}: {err}");
+        }
+    }
+
+    #[test]
+    fn the_daemon_mcp_url_brackets_ipv6() {
+        assert_eq!(
+            Config::default().daemon_mcp_url(),
+            "http://127.0.0.1:8787/mcp"
+        );
+        let c = Config::from_yaml("bind: \"::1\"\n").unwrap();
+        assert_eq!(c.daemon_mcp_url(), "http://[::1]:8787/mcp");
     }
 
     #[test]

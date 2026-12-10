@@ -52,8 +52,8 @@ The threat model, trust boundaries, design principles and residual risks are arg
 findings it builds on.
 
 *Assessed 2026-10-18 against commit `9d4039f` (`main`, after #22 and #23); findings since fixed are
-marked ✅ with the PR that fixed them (#34, #35, and the scanning-coverage fix referred to as "this
-PR"). Re-assess after major changes; the automated controls at the end run continuously.*
+marked ✅ with the PR that fixed them (#34, #35, the scanning-coverage fix referred to as "this
+PR", and the secure-defaults fix for #64). Re-assess after major changes; the automated controls at the end run continuously.*
 
 **Method:** manual code review of the proxy request path (`crates/proxy`: router, handlers, pipeline,
 config, streaming, moderation, agent scan), the detectors and ML loaders (`crates/core`), and the agent
@@ -113,7 +113,7 @@ SHA-pinned CI, signed release images, and an audit log that verifiably records n
 credentials. The two original High ratings were about the **security function itself** — streamed
 replies were barely inspected (fixed in #34) and the proxy never loaded the DeBERTa classifier (fixed
 in #35); the request/response shapes that were still forwarded uninspected are covered by this PR.
-What remains Medium is mostly deployment posture (bind/auth defaults, TLS, timeouts and limits), model
+What remains Medium is mostly deployment posture (inbound auth, TLS, inbound timeouts and limits), model
 supply chain, and reply-side masking. ZAP found no High or Medium issues (details under A02).
 
 ### LLM01 — Prompt Injection · 🟠 Medium
@@ -203,16 +203,17 @@ Docker image) run the rule layer only, whose recall on paraphrased and multiling
   over ~1,100 requests (ZAP + probes): no prompt text, no secret values, no `Authorization` header.
 - ✅ Client credentials (`authorization`, `x-api-key`, vendor headers) are forwarded only to the
   configured upstream (`handlers.rs:88-112`); the proxy never stores or injects keys of its own.
-- ⚠️ The listener is plain HTTP and binds `0.0.0.0` by default, so API keys cross the network in clear
-  unless the proxy is a loopback sidecar or behind TLS (see A04).
+- ✅ **The listener binds `127.0.0.1:8080` by default (fixed for #64).** Exposing it is an explicit
+  `bind` / `LLM_FW_BIND` choice and logs a startup warning. ⚠️ It is still plain HTTP, so when it is
+  exposed, API keys cross the network in clear text unless it sits behind TLS (see A04).
 - ✅ **Upstream failures return a generic error — fixed in this PR.** *Was:* with `fail_mode:
   fail_closed` the 502 body included the transport error, naming the internal upstream URL. *Now* the
   client gets `upstream error (fail_closed)` / `bad upstream body`; the detail is logged only.
 
 **Recommended:** add output-side masking; add `sk-`/`sk-ant-` patterns.
 
-LLM02 stays **Medium**: output coverage is closed, but replies are never masked (only blocked) and the
-default plain-HTTP `0.0.0.0` listener exposes client keys in transit.
+LLM02 stays **Medium**: output coverage is closed, but replies are never masked (only blocked), and
+an exposed (non-loopback) plain-HTTP listener carries client keys in clear text.
 
 ### LLM03 — Supply Chain · 🟢 Low
 
@@ -252,6 +253,8 @@ ignores when candle moves to zip ≥ 9.
   `crates/core/src/detectors/moderation.rs:66`) memory-map weights with
   `VarBuilder::from_mmaped_safetensors`; if the file is modified or truncated while mapped, behaviour is
   undefined (crash or silently wrong weights). Exposure requires write access to the model directory.
+  Both blocks now carry a `// SAFETY:` comment stating this invariant, and every crate without
+  `unsafe` code declares `#![forbid(unsafe_code)]` (#64).
 - ✅ A configured model that fails to load now refuses startup (injection classifier and output
   moderation), unless the block sets `optional: true` (fixed in #35).
 
@@ -304,7 +307,8 @@ unambiguous; what remains is the documented recall limit on artifact-free harmfu
 
 *(b) Exposure*
 - ✅ `agentfw` refuses non-loopback binds at parse time, requires a 256-bit bearer token compared in
-  constant time, creates the token and audit log `0600`, caps body size and restricts the judge URL to
+  constant time, keeps the token and audit log `0600` (re-tightened when an existing file is loaded or
+  opened), caps body size and restricts the judge URL to
   loopback with exact host matching (`crates/agentfw/src/config.rs`, `token.rs`).
 - ⚠️ `agentfw` fails open on internal errors and on bodies over the cap (by design, documented).
 
@@ -341,9 +345,14 @@ describe the proxy as shipped.)
 - ✅ Request bodies are capped by axum's default 2 MiB limit (3 MiB → 413; a 1.9 MiB prompt was scanned in
   ~40 ms); JSON nesting is bounded by serde's recursion limit (10,000-deep → 400); headers are bounded
   (200 headers → 431, 1 MiB header → connection closed); the `regex` crate is linear-time, so no ReDoS.
-- ⚠️ **No timeouts anywhere:** the upstream client is `reqwest::Client::new()` with no timeout
-  (`crates/proxy/src/main.rs:18`) — a 20 s upstream stall was waited out in full; an idle connection that
-  sent no bytes was still open after 70 s, and a body trickled at 1 byte/s was held for 25 s.
+- ✅ **Upstream timeouts (fixed for #64).** *Was:* `reqwest::Client::new()` with no timeout, and a
+  20 s upstream stall was waited out in full. *Now* the upstream client has a connect timeout (10 s),
+  a read-idle timeout (120 s of silence, so a stream that keeps producing tokens is not cut) and a
+  total cap (900 s), all configurable under `upstream:`. A stall returns 502
+  (`crates/proxy/tests/upstream_timeout.rs`). The `agentfw mcp` relay's daemon client times out too
+  (1 s connect, 5 s total) and fails open when it does.
+- ⚠️ **No inbound timeouts:** an idle client connection that sent no bytes was still open after 70 s,
+  and a body trickled at 1 byte/s was held for 25 s.
 - ⚠️ No connection or concurrency limit (300 concurrent idle connections were accepted) and no rate
   limiting; detectors run synchronously on the async worker threads.
 
@@ -351,8 +360,7 @@ describe the proxy as shipped.)
 - ⚠️ No per-client quotas, token budgets or `max_tokens` ceiling, so the firewall does not limit spend
   or denial-of-wallet against the upstream.
 
-**Recommended:** set connect/read/total timeouts on the upstream client; add a header-read timeout and
-request timeout (`tower-http` `TimeoutLayer`), a concurrency limit and an optional per-key rate limit;
+**Recommended:** add a header-read timeout and request timeout (`tower-http` `TimeoutLayer`), a concurrency limit and an optional per-key rate limit;
 optional policy for a maximum `max_tokens`.
 
 ### A01 — Broken Access Control · 🟠 Medium
@@ -363,13 +371,15 @@ optional policy for a maximum `max_tokens`.
 - ⚠️ **No access control on the proxy:** anyone who can reach the port can relay requests. With hosted
   providers the caller still needs a valid key, but in front of a key-less internal model server the
   proxy grants open access to it.
-- ⚠️ Binds `0.0.0.0:8080` by default (`config.rs:139-141`, `firewall.yaml`, `deploy/Dockerfile`); the
-  Kubernetes sidecar example sets `LLM_FW_BIND=0.0.0.0:8080` even though the app talks to `localhost`,
-  exposing the proxy on the pod IP to the whole cluster (`deploy/k8s-sidecar.yaml`).
+- ✅ **Loopback bind by default (fixed for #64).** *Was:* `0.0.0.0:8080` in `config.rs`,
+  `firewall.yaml` and `deploy/Dockerfile`, and the Kubernetes sidecar exposed the proxy on the pod IP
+  to the whole cluster. *Now* the default is `127.0.0.1:8080`, and a non-loopback bind must be set
+  explicitly and logs a warning. The image sets `LLM_FW_BIND=0.0.0.0:8080` explicitly, with the reason
+  given in the Dockerfile (a container's own loopback can't be reached through a published port), and
+  the sidecar example binds `127.0.0.1:8080`.
 - ✅ `agentfw` is loopback-only with token auth (see LLM06).
 
-**Recommended:** default bind to `127.0.0.1` and use it in the sidecar example; optional inbound
-client authentication (static key or mTLS) for shared deployments; a NetworkPolicy example.
+**Recommended:** optional inbound client authentication (static key or mTLS) for shared deployments; a NetworkPolicy example.
 
 ### A02 — Security Misconfiguration · 🟠 Medium
 
@@ -380,8 +390,9 @@ over ~1,100 requests) — **0 High, 0 Medium, 2 Low** (`X-Content-Type-Options` 
 proxy itself.
 - ✅ Safe defaults where it matters: `fail_mode: fail_closed`, normalization on, moderation and agent
   inspection opt-in with `flag`/shadow first.
-- ⚠️ `0.0.0.0` default bind and plain-HTTP listener (A01, A04); the container runs as **root** (no `USER`
-  in `deploy/Dockerfile`).
+- ✅ Loopback default bind, and `https://`-only upstreams unless the host is loopback or the operator
+  opts in (A01, A04; #64). ⚠️ The listener is plain HTTP (A04), and the container runs as **root** (no
+  `USER` in `deploy/Dockerfile`).
 - ⚠️ No health/readiness route (`/health` → 404), so orchestrators can only probe TCP.
 - ⚠️ Missing `X-Content-Type-Options: nosniff` / `Cross-Origin-Resource-Policy` on responses (low impact
   for a JSON API).
@@ -404,13 +415,15 @@ ignores explained under LLM03), SAST 7 (CodeQL only recently added).
 
 - ✅ Upstream TLS via rustls 0.23.46 with webpki roots (no OpenSSL); default upstreams are `https://`.
 - ✅ `agentfw` token: 256 bits from the OS-seeded RNG, constant-time comparison, `0600` file.
-- ⚠️ The proxy has **no TLS listener option**; client API keys reach it in clear unless it runs on
-  loopback / in the same pod or behind a TLS terminator, and the default bind is `0.0.0.0`.
-- ⚠️ No check that upstream bases are `https://`; an `LLM_FW_OPENAI_BASE=http://…` override silently
-  forwards keys in clear.
+- ⚠️ The proxy has **no TLS listener option**; client API keys reach it in clear text unless it runs on
+  loopback (the default since #64), in the same pod, or behind a TLS terminator.
+- ✅ **Upstream scheme enforced (fixed for #64).** *Was:* an `LLM_FW_OPENAI_BASE=http://…` override
+  silently forwarded keys in clear text. *Now* a plain-`http://` base is refused at startup unless its
+  host is loopback (exact host match, so `localhost.evil.com` is refused) or
+  `upstream.allow_insecure_http: true` is set. A warning is logged in both cases, and non-HTTP schemes
+  are refused.
 
-**Recommended:** refuse non-`https` upstreams unless the host is loopback (or an explicit
-`allow_insecure_upstream`); optional rustls listener, or document TLS termination as required for
+**Recommended:** optional rustls listener, or document TLS termination as required for
 non-loopback deployments.
 
 ### A05 — Injection · 🟢 Low
@@ -466,7 +479,7 @@ turning `reject_unscannable_documents` on in hardened profiles.
 - ✅ The proxy has no authentication mechanism of its own to break; it passes client credentials through
   and the upstream provider authenticates them. (The lack of inbound access control is rated under A01.)
 - ✅ `agentfw` uses a 256-bit bearer token, strict `Bearer ` parsing, constant-time compare and `0600`
-  storage; `agentfw install` prints the token by environment variable, never literally.
+  storage, re-tightened to `0600` every time an existing token file is loaded (#64); `agentfw install` prints the token by environment variable, never literally.
 
 ### A08 — Software or Data Integrity Failures · 🟠 Medium
 
@@ -515,7 +528,7 @@ blocks by rule.
   silently disabling itself, unless `optional: true` (fixed in #35).
 - ⚠️ The proxy's agent mutex uses `lock().expect(…)` (`handlers.rs:46`): after any panic while held, every
   later inspected request panics (only when `agent_inspection.enabled`).
-- ⚠️ No timeouts (LLM10).
+- ✅ Upstream calls time out and return 502 (LLM10, #64). ⚠️ There are no inbound timeouts yet.
 
 **Recommended:** implement or remove `fail_open`; recover from a poisoned mutex or use `parking_lot`.
 

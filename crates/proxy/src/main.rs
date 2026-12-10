@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Arthur Lin (carbon-evolution)
 
+#![forbid(unsafe_code)]
+
 use std::sync::Arc;
 
 use llm_firewall::config::Config;
@@ -24,14 +26,22 @@ async fn main() -> anyhow::Result<()> {
     );
     let state: Shared = Arc::new(AppState {
         firewall,
-        http: reqwest::Client::new(),
+        // Connect / read-idle / total timeouts from `upstream:` (see config.rs).
+        http: cfg.upstream.http_client()?,
         config: cfg.clone(),
         agent: std::sync::Mutex::new(llm_firewall_agent::AgentFirewall::with_default_policy()),
         moderation,
     });
 
     let listener = tokio::net::TcpListener::bind(&cfg.bind).await?;
-    tracing::info!("llm-firewall listening on {}", cfg.bind);
+    tracing::info!(
+        loopback_only = llm_firewall::config::bind_is_loopback(&cfg.bind),
+        connect_timeout_secs = cfg.upstream.connect_timeout_secs,
+        read_timeout_secs = cfg.upstream.read_timeout_secs,
+        request_timeout_secs = cfg.upstream.request_timeout_secs,
+        "llm-firewall listening on {}",
+        cfg.bind
+    );
     axum::serve(listener, app(state)).await?;
     Ok(())
 }

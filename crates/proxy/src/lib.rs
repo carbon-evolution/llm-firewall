@@ -3,6 +3,8 @@
 
 //! LLM Firewall proxy — library surface (also used by integration tests).
 
+#![forbid(unsafe_code)]
+
 pub mod agent_scan;
 pub mod anthropic;
 pub mod audit;
@@ -144,6 +146,7 @@ pub fn test_config(base: String) -> Config {
         upstream: config::Upstream {
             openai_base: base.clone(),
             anthropic_base: base,
+            ..config::Upstream::default()
         },
         policy_file: None,
         fail_mode: FailMode::FailClosed,

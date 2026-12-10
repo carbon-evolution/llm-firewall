@@ -81,7 +81,8 @@ Saltzer and Schroeder's principles, and where the code applies them:
   fail modes (see the A10 note in SECURITY.md). An enabled classifier that cannot load refuses startup
   unless `optional: true` ([`lib.rs`](../crates/proxy/src/lib.rs) `build_injection`). `agentfw`
   rejects a non-loopback bind at config parse time ([`config.rs`](../crates/agentfw/src/config.rs)
-  `validate`). *Exception, documented:* `agentfw` fails open on internal errors and oversized hook
+  `validate`). The proxy binds loopback unless told otherwise, and refuses a plain-HTTP upstream to a
+  non-loopback host unless the operator opts in ([`config.rs`](../crates/proxy/src/config.rs)). *Exception, documented:* `agentfw` fails open on internal errors and oversized hook
   bodies so a wedged hook does not break the agent loop ([`handlers.rs`](../crates/agentfw/src/handlers.rs)).
   The shipped policy also ends in `default: allow`; blocking depends on the rules above it.
 - **Complete mediation.** Every text-bearing request field is scanned, including tool results, system
@@ -94,8 +95,8 @@ Saltzer and Schroeder's principles, and where the code applies them:
   returns nothing but `status` and the `enforce` flag.
 - **Least privilege.** `agentfw` binds loopback only and its judge URL must be loopback
   ([`config.rs`](../crates/agentfw/src/config.rs) `validate`, `is_loopback_url`). Its token and audit
-  log are created `0600` ([`token.rs`](../crates/agentfw/src/token.rs) `write_private`,
-  [`audit.rs`](../crates/agentfw/src/audit.rs) `open_private_append`). CI workflows run with
+  log are created `0600` and re-tightened when reopened ([`token.rs`](../crates/agentfw/src/token.rs)
+  `write_private`, `load_or_create`; [`audit.rs`](../crates/agentfw/src/audit.rs) `open_private_append`). CI workflows run with
   `permissions: contents: read` ([`ci.yml`](../.github/workflows/ci.yml)).
 - **Least common mechanism.** The proxy holds no shared server-side secret: client keys are passed
   through per request and authenticated by the provider, so one client cannot use another's key
@@ -147,16 +148,43 @@ never renders or executes output; it forwards JSON/SSE as received or refuses it
 - strict `Bearer ` parsing, empty tokens rejected, constant-time comparison with `subtle::ConstantTimeEq`
   (`verify`), so the token cannot be recovered byte by byte through timing (CWE-208);
 - created with mode `0600` at `open`, not chmod'ed afterwards, so there is no window at the umask
-  (`write_private`); a whitespace-only file is regenerated, never accepted as an empty token.
+  (`write_private`); a whitespace-only file is regenerated, never accepted as an empty token;
+- re-tightened to `0600` every time an existing token file is loaded (`load_or_create`), so a file
+  loosened by hand, by a backup restore or by a copy is not used world-readable (Unix; on other
+  platforms the file is not restricted).
 
-Tests in the same file cover wrong, missing, malformed and prefix tokens and the `0600` mode.
+Tests in the same file cover wrong, missing, malformed and prefix tokens, the `0600` mode, and the
+re-tightening of a token file chmod'ed to `0644`.
 
 ### Transport security to upstream (CWE-319, CWE-295)
 
 The upstream client is `reqwest` built with `rustls-tls` and no default features
 ([`crates/proxy/Cargo.toml`](../crates/proxy/Cargo.toml)), so certificate validation uses rustls with
-webpki roots and no OpenSSL. Default upstream bases are `https://` ([`config.rs`](../crates/proxy/src/config.rs)).
+webpki roots and no OpenSSL. Default upstream bases are `https://`, and a plain-`http://` base is
+refused at startup unless its host is loopback (an exact host match, so `localhost.evil.com` doesn't
+count) or the operator sets `upstream.allow_insecure_http: true`. A warning is logged in both cases,
+and any other scheme is refused ([`config.rs`](../crates/proxy/src/config.rs) `Upstream::validate`).
 No code disables certificate verification.
+
+### Network exposure of the proxy listener (CWE-1188, CWE-668)
+
+The proxy has no inbound authentication and no TLS, so its default bind is `127.0.0.1:8080`
+([`config.rs`](../crates/proxy/src/config.rs) `default_bind`, `firewall.yaml`). Listening on any other
+address must be set explicitly (`bind` / `LLM_FW_BIND`) and logs a startup warning (`Config::validate`,
+`bind_is_loopback`). The container image sets `LLM_FW_BIND=0.0.0.0:8080` itself, because a container's
+own loopback can't be reached through a published port, and the reason is given in
+[`deploy/Dockerfile`](../deploy/Dockerfile). The Kubernetes sidecar example binds `127.0.0.1:8080`,
+since the app reaches it over the pod's shared localhost.
+
+### Timeouts on outbound calls (CWE-400)
+
+The proxy's upstream client is built from `upstream:` (`Upstream::http_client`) with a connect timeout
+(10 s), a read-idle timeout (120 s of silence before the headers or between stream chunks, so a stream
+that keeps producing tokens is never cut) and a total cap (900 s). A stalled upstream gets a 502
+([`tests/upstream_timeout.rs`](../crates/proxy/tests/upstream_timeout.rs)). The `agentfw mcp` relay's
+daemon client has a connect timeout and a total timeout (`mcp_connect_timeout_ms`, `mcp_timeout_ms`)
+and fails open when either expires ([`mcp/proxy.rs`](../crates/agentfw/src/mcp/proxy.rs)
+`daemon_client`). The judge client already had a total timeout capped below the hook timeout.
 
 ### Logging without leaking (CWE-532, CWE-778)
 
@@ -176,7 +204,10 @@ candle's `VarBuilder::from_mmaped_safetensors` to memory-map model weights:
 `unsafe` because a mapped file that is changed or truncated while mapped is undefined behaviour.
 The argument that it holds: the file is operator-controlled (boundary B4), opened read-only, and
 loaded once at startup; the default build compiles neither block. Weights use `.safetensors`, which
-cannot execute code on load (unlike pickle).
+cannot execute code on load (unlike pickle). Each block carries a `// SAFETY:` comment stating this
+invariant. Every other crate (`llm-firewall`, `llm-firewall-agent`, `agentfw`, `bench`, library and
+binary roots) declares `#![forbid(unsafe_code)]`, so the compiler rejects any new `unsafe` block
+outside `crates/core`.
 
 ### Untrusted input parsing and denial of service (CWE-20, CWE-400)
 
@@ -196,26 +227,21 @@ Rust and Actions; releases are signed with cosign and carry SLSA provenance and 
 
 These are open. Most are tracked as recommendations in SECURITY.md.
 
-1. **Proxy listener has no authentication and no TLS, and binds `0.0.0.0:8080` by default**
-   ([`config.rs`](../crates/proxy/src/config.rs) `default_bind`). Client API keys cross the network in
-   clear unless the proxy runs on loopback, as a sidecar, or behind a TLS terminator.
-2. **No timeouts on upstream calls.** Both the proxy ([`main.rs`](../crates/proxy/src/main.rs)) and the
-   `agentfw` MCP proxy ([`mcp/proxy.rs`](../crates/agentfw/src/mcp/proxy.rs)) use
-   `reqwest::Client::new()`. A slow upstream holds a connection open indefinitely; there is also no
-   concurrency or rate limit.
-3. **Upstream scheme is not enforced.** `LLM_FW_OPENAI_BASE=http://…` is accepted, which would send
-   keys and prompts in clear.
+1. **The proxy listener has no authentication and no TLS.** It binds loopback by default (see
+   section 4), but an operator who binds it elsewhere (as the container image does) exposes it. Client
+   API keys then cross the network in clear text unless it runs as a sidecar or behind a TLS
+   terminator. The startup warning says so.
+2. **No inbound timeouts, concurrency limit or rate limit** on the proxy listener. Outbound calls
+   time out (section 4), but a slow or idle client connection is held open.
+3. **The `allow_insecure_http` escape hatch** sends keys and prompts in clear text to a non-loopback
+   upstream when an operator turns it on. It is off by default and logs a warning.
 4. **Model files are not pinned or hash-checked** ([`scripts/fetch-model.sh`](../scripts/fetch-model.sh)
    fetches `resolve/main`). Combined with the `unsafe` mmap, anyone who can write the model directory
    can crash the process or silently swap the classifier. Mitigation today: keep the directory
    read-only to the service user.
-5. **No `// SAFETY:` comments on the two `unsafe` blocks, and no `#![forbid(unsafe_code)]`** in the
-   crates that need none (`proxy`, `agent`, `agentfw`, `bench`), so a new `unsafe` block elsewhere
-   would not be caught by the compiler.
-6. **An existing `agentfw` token file keeps its permissions.** `load_or_create` tightens the mode only
-   when it creates or regenerates the file ([`token.rs`](../crates/agentfw/src/token.rs)); a non-empty
-   token file that was made world-readable by hand is used as is. The audit log, by contrast, is
-   re-tightened on every open. On non-Unix platforms neither file is restricted.
+5. **On non-Unix platforms** neither the `agentfw` token nor the audit log is permission-restricted.
+6. **New `unsafe` code in `crates/core`** is not blocked by the compiler, since that crate needs the two
+   mmap blocks; review is the only check.
 7. **`agentfw` fails open** on internal errors and oversized bodies, by design.
 8. **Output `mask` is not applied to replies;** secrets in replies are blocked instead, and PII in
    replies is only flagged or blocked according to policy.
