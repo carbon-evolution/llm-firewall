@@ -700,7 +700,7 @@ checks *who built it, from which workflow and tag*. Needs [cosign](https://docs.
 v2.4+ and, for provenance, the [GitHub CLI](https://cli.github.com/) (`gh attestation verify`, gh 2.49+).
 
 ```bash
-TAG=v0.3.0
+TAG=v0.4.0
 TARGET=x86_64-unknown-linux-gnu    # or aarch64-unknown-linux-gnu, x86_64-apple-darwin, aarch64-apple-darwin
 ARCHIVE="llm-firewall-${TAG}-${TARGET}.tar.gz"
 

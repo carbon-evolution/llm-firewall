@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "agentfw"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -1479,7 +1479,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "llm-firewall"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -1500,7 +1500,7 @@ dependencies = [
 
 [[package]]
 name = "llm-firewall-agent"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "llm-firewall-core",
  "regex",
@@ -1511,7 +1511,7 @@ dependencies = [
 
 [[package]]
 name = "llm-firewall-bench"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1524,7 +1524,7 @@ dependencies = [
 
 [[package]]
 name = "llm-firewall-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
