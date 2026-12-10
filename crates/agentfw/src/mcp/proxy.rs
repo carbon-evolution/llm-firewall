@@ -6,6 +6,7 @@
 //! the daemon rejected by returning a JSON-RPC error to the client.
 
 use std::process::Stdio;
+use std::time::Duration;
 
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
@@ -38,6 +39,19 @@ pub struct ProxyCfg {
     /// The real server command and its args.
     pub command: String,
     pub args: Vec<String>,
+    /// Connect timeout to the daemon. On expiry the check fails open.
+    pub connect_timeout: Duration,
+    /// Total timeout for one manifest check. On expiry the check fails open.
+    pub timeout: Duration,
+}
+
+/// The daemon client, with both timeouts set: a wedged daemon must not hold the
+/// MCP server's `tools/list` reply forever.
+pub fn daemon_client(cfg: &ProxyCfg) -> anyhow::Result<reqwest::Client> {
+    Ok(reqwest::Client::builder()
+        .connect_timeout(cfg.connect_timeout)
+        .timeout(cfg.timeout)
+        .build()?)
 }
 
 /// POST a handshake to the daemon and map its reply to a Verdict. Any failure ->
@@ -86,7 +100,7 @@ pub async fn run(cfg: ProxyCfg) -> anyhow::Result<()> {
 
     let mut child_stdin = child.stdin.take().expect("child stdin");
     let child_stdout = child.stdout.take().expect("child stdout");
-    let client = reqwest::Client::new();
+    let client = daemon_client(&cfg)?;
 
     // client stdin -> child stdin (verbatim).
     let up = tokio::spawn(async move {
@@ -155,5 +169,40 @@ mod tests {
             !should_withhold(&Verdict::Deny, false),
             "shadow never withholds"
         );
+    }
+
+    /// #64: a daemon that accepts the connection but never answers must not hold the
+    /// MCP server's `tools/list` reply forever. The request times out and fails open.
+    #[tokio::test]
+    async fn a_stalled_daemon_times_out_and_fails_open() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        // Accept and hold connections without ever replying.
+        let hold = tokio::spawn(async move {
+            let mut held = Vec::new();
+            while let Ok((sock, _)) = listener.accept().await {
+                held.push(sock);
+            }
+        });
+        let cfg = ProxyCfg {
+            server_id: "srv".into(),
+            daemon_url: format!("http://{addr}/mcp"),
+            token: "t".into(),
+            command: "true".into(),
+            args: vec![],
+            connect_timeout: Duration::from_millis(200),
+            timeout: Duration::from_millis(300),
+        };
+        let client = daemon_client(&cfg).unwrap();
+        let started = std::time::Instant::now();
+        let (verdict, enforce) = ask_daemon(&client, &cfg, &serde_json::json!([])).await;
+        assert_eq!(verdict, Verdict::Unavailable);
+        assert!(!enforce);
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "timed out after {:?}",
+            started.elapsed()
+        );
+        hold.abort();
     }
 }

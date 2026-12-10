@@ -5,7 +5,32 @@ All notable changes to this project are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Changed (breaking)
+- **The proxy binds `127.0.0.1:8080` by default** (it was `0.0.0.0:8080`), in both the code default
+  and `firewall.yaml` (#64). The listener has no authentication or TLS, so exposing it is now an
+  explicit choice. **If you relied on the old default**, set `bind: "0.0.0.0:8080"` or
+  `LLM_FW_BIND=0.0.0.0:8080`. A non-loopback bind logs a warning at startup. The container image
+  sets `LLM_FW_BIND=0.0.0.0:8080` itself (a container's own loopback isn't reachable through a
+  published port), so `docker run -p` keeps working. The Kubernetes sidecar example now binds
+  `127.0.0.1:8080`.
+- **A plain-`http://` upstream base is refused at startup** unless its host is loopback or
+  `upstream.allow_insecure_http: true` (env `LLM_FW_ALLOW_INSECURE_HTTP=true`) is set. A warning is
+  logged either way. Non-HTTP schemes are refused.
+
 ### Security
+- **Outbound HTTP timeouts.** The proxy's upstream client has a connect timeout (10 s), a read-idle
+  timeout (120 s of silence, so a stream that keeps producing tokens is never cut) and a total cap
+  (900 s). All three are configurable under `upstream:` (`connect_timeout_secs`, `read_timeout_secs`,
+  `request_timeout_secs`; 0 disables one). The `agentfw mcp` relay's daemon client times out too
+  (`mcp_connect_timeout_ms` 1000, `mcp_timeout_ms` 5000 in `~/.agentfw/config.yaml`), and it fails
+  open when they expire.
+- **The `agentfw` token file is re-tightened to `0600`** every time an existing file is loaded, as
+  the audit log already was.
+- **`unsafe` hygiene.** The two mmap `unsafe` blocks (ML feature only) have `// SAFETY:` comments, and
+  `#![forbid(unsafe_code)]` is set on `llm-firewall`, `llm-firewall-agent`, `agentfw` and `bench`.
+
+### Fixed
+- `agentfw mcp` builds a valid daemon URL when `bind` is the IPv6 loopback `::1` (`http://[::1]:…`).
 - **MCP manifest pins use an unambiguous v2 hash** (`v2:` + SHA-256 over length-prefixed fields). The
   old NUL-separated hash let two different manifests be crafted to collide (found by fuzzing). Existing
   pins keep working: a legacy pin is compared with the legacy hash and silently re-pinned as v2 on the

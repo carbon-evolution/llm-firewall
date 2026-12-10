@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Arthur Lin (carbon-evolution)
 
+#![forbid(unsafe_code)]
+
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -90,10 +92,12 @@ fn main() -> anyhow::Result<()> {
             });
             let proxy_cfg = agentfw::mcp::proxy::ProxyCfg {
                 server_id,
-                daemon_url: format!("http://{}:{}/mcp", cfg.bind, cfg.port),
+                daemon_url: cfg.daemon_mcp_url(),
                 token,
                 command: cmd.clone(),
                 args: args.to_vec(),
+                connect_timeout: std::time::Duration::from_millis(cfg.mcp_connect_timeout_ms),
+                timeout: std::time::Duration::from_millis(cfg.mcp_timeout_ms),
             };
             tokio::runtime::Builder::new_multi_thread()
                 .enable_all()

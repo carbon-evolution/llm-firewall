@@ -16,5 +16,10 @@ COPY --from=build /src/target/release/llm-firewall /usr/local/bin/llm-firewall
 # policy_file "policies/default.yaml" relative to WORKDIR (/app).
 COPY firewall.yaml ./
 COPY policies/ ./policies/
+# Inside a container, 127.0.0.1 is the container's own loopback: binding it (the
+# firewall.yaml default) would make `docker run -p 8080:8080` unreachable. Bind all
+# interfaces explicitly here. The listener has no auth/TLS, so publish the port only
+# to trusted networks (e.g. `-p 127.0.0.1:8080:8080`). Override with -e LLM_FW_BIND.
+ENV LLM_FW_BIND=0.0.0.0:8080
 EXPOSE 8080
 ENTRYPOINT ["llm-firewall"]

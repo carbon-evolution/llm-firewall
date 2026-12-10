@@ -3,6 +3,8 @@
 
 //! `llm-firewall-agent` — agent-loop inspection. No I/O lives here.
 
+#![forbid(unsafe_code)]
+
 pub mod action;
 pub mod authority;
 pub mod egress;

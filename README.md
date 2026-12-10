@@ -398,9 +398,13 @@ do **not** install these by hand — `cargo` resolves them from `Cargo.toml`.
 
 ```bash
 docker pull ghcr.io/carbon-evolution/llm-firewall:latest
-docker run -p 8080:8080 -e LLM_FW_OPENAI_BASE=https://api.openai.com \
+docker run -p 127.0.0.1:8080:8080 -e LLM_FW_OPENAI_BASE=https://api.openai.com \
   ghcr.io/carbon-evolution/llm-firewall:latest
 ```
+
+The image sets `LLM_FW_BIND=0.0.0.0:8080`, because a container's own loopback can't be reached
+through a published port. The listener has no authentication and no TLS, so publish it only to
+trusted interfaces (`-p 127.0.0.1:8080:8080` as above), or put an authenticating TLS proxy in front.
 
 **Verify the image signature** — release images are signed keylessly with
 [cosign](https://docs.sigstore.dev/cosign/) by the `release` workflow, and carry SLSA provenance and
@@ -419,7 +423,7 @@ cosign verify ghcr.io/carbon-evolution/llm-firewall:latest \
 
 ```bash
 docker build -f deploy/Dockerfile -t llm-firewall .
-docker run -p 8080:8080 -e LLM_FW_OPENAI_BASE=https://api.openai.com llm-firewall
+docker run -p 127.0.0.1:8080:8080 -e LLM_FW_OPENAI_BASE=https://api.openai.com llm-firewall
 ```
 
 **Prebuilt binaries** — from v0.3.0 on, each [GitHub Release](https://github.com/carbon-evolution/llm-firewall/releases)
@@ -429,7 +433,7 @@ running: see [Verifying a release](#verifying-a-release).
 **From source:**
 
 ```bash
-cargo run -p llm-firewall     # reads ./firewall.yaml + ./policies/default.yaml, listens on :8080
+cargo run -p llm-firewall     # reads ./firewall.yaml + ./policies/default.yaml, listens on 127.0.0.1:8080
 ```
 
 ### 2. Point your app at it
@@ -608,6 +612,11 @@ server starts with no tools that session. And it **fails open** on its own error
 unreachable or a line is unparsable, the handshake passes through untouched — a broken firewall must
 never break MCP.
 
+The relay's call to the daemon has its own timeouts, so a wedged daemon can't hold the `tools/list`
+reply indefinitely. Both are set in `~/.agentfw/config.yaml`, in milliseconds, and must be greater
+than 0: `mcp_connect_timeout_ms` (default 1000) and `mcp_timeout_ms` (default 5000, the whole check).
+When either one expires, the relay fails open, as above.
+
 #### Agent inspection in the API proxy (`agent_inspection`)
 
 The **reverse proxy** can apply the agent layer too, so any framework speaking the OpenAI/Anthropic
@@ -749,13 +758,33 @@ docker buildx imagetools inspect "ghcr.io/carbon-evolution/llm-firewall:${TAG#v}
 
 `firewall.yaml` sets the bind address, upstream base URLs, policy file, fail mode (`fail_closed`
 default), and the streaming hold-back (`stream_holdback_bytes`). Env overrides: `LLM_FW_BIND`, `LLM_FW_OPENAI_BASE`,
-`LLM_FW_ANTHROPIC_BASE`. Policies live in `policies/*.yaml` — see `policies/default.yaml`. The agent
+`LLM_FW_ANTHROPIC_BASE`, `LLM_FW_ALLOW_INSECURE_HTTP`.
+
+Secure defaults:
+
+- **The proxy binds `127.0.0.1:8080`.** Up to and including 0.3.0 the default was `0.0.0.0:8080`. If you relied on
+  that, set `bind: "0.0.0.0:8080"` (or `LLM_FW_BIND=0.0.0.0:8080`) explicitly. A non-loopback bind
+  logs a startup warning, because the listener has no authentication and no TLS. The container image
+  already sets `LLM_FW_BIND=0.0.0.0:8080`; the Kubernetes sidecar example binds `127.0.0.1`.
+- **Upstreams must be `https://`.** A plain `http://` base is refused at startup unless its host is
+  loopback (`localhost`, `127.0.0.0/8`, `::1`), as with a local model server, or
+  `upstream.allow_insecure_http: true` is set. A warning is logged in both cases.
+- **Upstream calls time out.** The defaults are a 10 s connect timeout, 120 s of upstream silence
+  (before headers, or between stream chunks), and a 900 s cap on the whole exchange. A stream that
+  keeps producing tokens is never cut by the idle timeout; raise `request_timeout_secs` for very long
+  generations. 0 disables a timeout. A timed-out request gets a 502. Policies live in `policies/*.yaml` — see `policies/default.yaml`. The agent
 layer ships its own default at `crates/agent/policies/agent-default.yaml`.
 
 ```yaml
+bind: "127.0.0.1:8080"      # loopback default; "0.0.0.0:8080" to serve other hosts (warns)
+
 upstream:
   openai_base: https://api.openai.com      # /v1/chat/completions target
   anthropic_base: https://api.anthropic.com # /v1/messages target
+  allow_insecure_http: false  # true = accept http:// to a non-loopback host (warns)
+  connect_timeout_secs: 10    # 0 = no limit
+  read_timeout_secs: 120      # max upstream silence, incl. between stream chunks
+  request_timeout_secs: 900   # hard cap on the whole exchange, incl. the streamed reply
 
 # Streaming: bytes of reassembled reply text held back (per choice / content block) until scanned
 # in context. Must cover the longest pattern that has to be caught before any part of it is sent.

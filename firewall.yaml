@@ -1,6 +1,16 @@
-bind: "0.0.0.0:8080"
+# Loopback by default: the listener has no authentication and no TLS. To serve other hosts,
+# set e.g. "0.0.0.0:8080" here or in LLM_FW_BIND (logs a warning) and put an authenticating,
+# TLS-terminating reverse proxy in front. The container image sets LLM_FW_BIND=0.0.0.0:8080.
+bind: "127.0.0.1:8080"
 upstream:
   openai_base: "https://api.openai.com"
+  # http:// is refused unless the host is loopback or allow_insecure_http: true.
+  # allow_insecure_http: false
+  # Timeouts in seconds (0 = no limit). read = max silence (headers or between stream
+  # chunks), so long streams that keep producing are not cut; request = hard total cap.
+  connect_timeout_secs: 10
+  read_timeout_secs: 120
+  request_timeout_secs: 900
 policy_file: "policies/default.yaml"
 fail_mode: fail_closed
 # Streaming: reassembled reply text held back until scanned in context (bytes; floor 64).

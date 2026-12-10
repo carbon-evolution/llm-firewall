@@ -46,11 +46,14 @@ pub fn verify(token: &str, header: &str) -> bool {
     presented.as_bytes().ct_eq(token.as_bytes()).into()
 }
 
-/// Read the token at `path`, or create one at `0600` if absent.
+/// Read the token at `path`, or create one at `0600` if absent. An existing token
+/// is re-tightened to `0600` on every load (as the audit log is on every open), so a
+/// file loosened by hand, a backup restore or a copy is not used world-readable.
 pub fn load_or_create(path: &Path) -> anyhow::Result<String> {
     if let Ok(existing) = std::fs::read_to_string(path) {
         let t = existing.trim().to_string();
         if !t.is_empty() {
+            restrict(path)?;
             return Ok(t);
         }
     }
@@ -178,5 +181,18 @@ mod tests {
         load_or_create(&p).unwrap();
         let mode = std::fs::metadata(&p).unwrap().permissions().mode();
         assert_eq!(mode & 0o077, 0, "token must be 0600, got {:o}", mode);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_existing_world_readable_token_is_retightened_on_load() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("token");
+        let t = load_or_create(&p).unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert_eq!(load_or_create(&p).unwrap(), t, "the token itself is kept");
+        let mode = std::fs::metadata(&p).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600, "re-tightened to 0600, got {:o}", mode);
     }
 }
