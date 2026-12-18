@@ -85,7 +85,7 @@ A pure-Rust **firewall for LLMs and the agents built on them**. Two layers, one 
 - **Structured audit log** — one JSON line per request (decision, score, reasons, OWASP/ATLAS tags,
   latency).
 
-**Agent layer (v0.3 in progress — library complete, not yet wired to a runtime):**
+**Agent layer (runs as the `agentfw` daemon; shadow mode by default):**
 
 - **Taint tracking** — content arriving from untrusted sources (fetched pages, MCP responses,
   subagent reports) is fingerprinted; when it reappears inside a later tool call's arguments, the
@@ -127,6 +127,16 @@ the moment a tool result is about to re-enter the context. That is what the agen
 | **Verdicts** | `allow` / `mask` / `block` / `flag` | `Allow` / `Ask` / `Deny` |
 | **Deployed as** | reverse proxy (`llm-firewall` binary) | `agentfw` daemon, via Claude Code's native hooks |
 | **Status** | production-ready, benchmarked | running; **ships in shadow mode**, enforcement opt-in |
+
+### Network diagram
+
+![LLM Firewall network diagram: the reverse proxy between an app and the OpenAI and Anthropic APIs, and the agentfw daemon and MCP relay beside Claude Code, with ports](docs/img/network-diagram.png)
+
+The proxy (port 8080) scans requests and replies between your app and the LLM provider. The `agentfw` daemon (port 8787)
+checks Claude Code's tool calls through HTTP hooks, and `agentfw mcp` relays your MCP servers and checks their tool lists.
+The agent engine reuses the text engine's detectors, and each layer has its own policy. Dashed lines are optional and off
+by default: the DeBERTa models, the proxy's tool-call inspection, the local model judge and the
+benchmark tool.
 
 ---
 
@@ -219,7 +229,7 @@ schema, projected into text the existing detectors already understand, combined 
 action signals, and put to a policy that returns `Allow`, `Ask`, or `Deny`.
 
 <p align="center">
-  <img src="docs/img/agent-dataflow.png" alt="Agent firewall data flow: collectors (Claude Code hooks, API proxy, MCP proxy — phase 09+, not yet built) emit one AgentEvent schema; facet projection sends tool arguments as Direction::Output and tool results as Direction::Input into the reused core detectors (injection, secret, pii, output), then dedupe and noisy-OR risk scoring; in parallel the agent signals — taint, action class, egress hosts, subagent authority — feed the policy engine, which returns Allow, Ask, or Deny" width="900">
+  <img src="docs/img/agent-dataflow.png" alt="Agent firewall data flow: collectors (Claude Code hooks, API proxy, MCP proxy) emit one AgentEvent schema; facet projection sends tool arguments as Direction::Output and tool results as Direction::Input into the reused core detectors (injection, secret, pii, output), then dedupe and noisy-OR risk scoring; in parallel the agent signals — taint, action class, egress hosts, subagent authority — feed the policy engine, which returns Allow, Ask, or Deny" width="900">
 </p>
 
 ### The four threat classes
@@ -360,7 +370,6 @@ leave `when: {}`, which matches everything and can disable every rule below it.
 - **Not a replacement for your runtime's permission system.** It is a semantic layer *on top*. An
   untainted destructive command returns `Allow` here by design — that is the host's prompt to own.
 - **Not zero-friction.** The `Ask` tier exists because some decisions genuinely need a human.
-- **Not yet runnable.** Phase 08 delivers the library. The daemon and collectors are phase 09.
 
 ---
 
@@ -642,7 +651,7 @@ agent_inspection:
 
 ### 5. Using the agent library directly
 
-The agent layer is a library today — the daemon and collectors land in phase 09. To embed it:
+The `agentfw` daemon is built on the `llm-firewall-agent` library. To embed the library in your own code:
 
 ```rust
 use llm_firewall_agent::{AgentEvent, AgentFirewall, EventKind, Provenance, Verdict};
@@ -1354,7 +1363,7 @@ sufficient.
 
 | Phase | Scope |
 |---|---|
-| **09** | `agentfw serve` + Claude Code hook collector — daemon, Unix socket, audit log, approval UX. First real protection on a real machine. |
+| **09** | ✅ `agentfw serve` + Claude Code hook collector — loopback HTTP daemon, audit log, approval prompts. First real protection on a real machine. |
 | **10** | ✅ Local LLM judge tier for the ambiguous band (`escalate` action, tighten-only, off by default, measured). |
 | **11** | ✅ MCP collector — manifest pinning, drift, shadowing, description poisoning (11a); ✅ API collector — agent inspection of tool blocks in the proxy (11b). |
 | **12** | ✅ Agent-attack benchmark & scorecard — 40-session corpus, 0.0% FPR / 73.7% detection, two-number honesty standard. |
