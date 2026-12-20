@@ -5,6 +5,8 @@ All notable changes to this project are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-20
+
 ### Changed
 - **The container runs as a non-root user** (uid 65532) (#80). A mounted config or policy file must be
   readable by it. The Kubernetes example adds a read-only root filesystem, no capabilities, no privilege
@@ -153,6 +155,7 @@ reverse proxy) with a standardized head-to-head benchmark.
 ### Deploy
 - Multi-stage Dockerfile and Kubernetes sidecar manifest.
 
+[0.5.0]: https://github.com/carbon-evolution/llm-firewall/releases/tag/v0.5.0
 [0.4.0]: https://github.com/carbon-evolution/llm-firewall/releases/tag/v0.4.0
 [0.3.0]: https://github.com/carbon-evolution/llm-firewall/releases/tag/v0.3.0
 [0.2.0]: https://github.com/carbon-evolution/llm-firewall/releases/tag/v0.2.0
