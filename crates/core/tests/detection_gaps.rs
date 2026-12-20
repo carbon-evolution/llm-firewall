@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Evasions the shipped policy must stop, and ordinary text it must leave alone (#79).
 
 use llm_firewall_core::{
