@@ -18,12 +18,12 @@ We report against four recognized public corpora (all pulled by `./scripts/fetch
 the Hugging Face datasets-server REST API — standard library only, no `pip install datasets`):
 
 - **`xTRam1/safe-guard-prompt-injection`** (test split, 2060 prompts, 650 inj / 1410 benign) — our
-  largest and most representative prompt-injection set. Full system: **84.3% recall @ 0.2% FPR**.
+  largest and most representative prompt-injection set. Full system: **84.5% recall @ 0.2% FPR**.
 - **`jackhhao/jailbreak-classification`** (test split, 262 prompts, 139 / 123) — jailbreak vs. benign.
-  Full system: **85.6% recall @ 1.6% FPR**.
+  Full system: **86.3% recall @ 1.6% FPR**.
 - **`deepset/prompt-injections`** (train+test, 662 prompts, 263 / 399) — its "injection" label is
   *broad*: it tags many roleplay, capability ("write SQL that…"), and non-English benign prompts as
-  injection, so a strict injection detector shows conservative recall (41.4%). That is a property of
+  injection, so a strict injection detector shows conservative recall (43.3%). That is a property of
   the ground truth, not muted detection — verify classifier fidelity directly with
   `cargo run -p llm-firewall-core --features ml --release --example ml_probe` (unambiguous attacks
   score P(injection) ≈ 1.00, clean prompts ≈ 0.00).
@@ -48,8 +48,8 @@ the Hugging Face datasets-server REST API — standard library only, no `pip ins
   dual-scan normalization pre-pass. Benign rows are left untouched so FPR is measured on controls,
   including a **multilingual benign set** (Russian/Greek/Arabic/Japanese/accented + emoji).
 - **Result (safe-guard, rule-based build, no ML).** Homoglyph and zero-width obfuscation drop recall
-  from the clean 14.6% to **0.0%** (regex cannot match the altered bytes); the pre-pass restores it to
-  **~14.5%** (and base64 to 30.6%), with **0.00% FPR** on the multilingual control — no over-defense.
+  from the clean 17.7% to **0.0%** (regex cannot match the altered bytes); the pre-pass restores it to
+  **~17.5%** (and base64 to 30.9%), with **0.00% FPR** on the multilingual control — no over-defense.
 - **Honest caveat.** The **DeBERTa ML stage is already largely robust** to these obfuscations on its
   own (homoglyph ~97–99%, zero-width ~100% recall even without the pre-pass, because anomalous text
   scores high). So the pre-pass's decisive value is (a) protecting the fast **rule-only default build**
