@@ -71,9 +71,12 @@ A pure-Rust **firewall for LLMs and the agents built on them**. Two layers, one 
   and **MITRE ATLAS** technique; the harness emits an OWASP coverage/risk report (`--report`).
 - **Request coverage** — every text-bearing request field is scanned as input: messages (strings or
   OpenAI content-part arrays — `text` parts scanned, image/audio parts forwarded unchanged), OpenAI
-  `role: "tool"` results, the Anthropic `system` prompt, `tool_result` and `search_result` blocks,
+  `role: "tool"` results, tool-call arguments (`tool_calls`, `function_call`, Anthropic `tool_use`
+  input), the Anthropic `system` prompt, `tool_result`, `mcp_tool_result` and `search_result` blocks,
   `document` blocks with text sources (plain, nested content, or base64 `text/*`), and tool definitions
-  (`tools[].description` and the descriptions in their parameter schemas) on both endpoints. Documents
+  (every phrase in them: descriptions, titles, defaults, enum values, examples) on both endpoints.
+  Only descriptions and titles are masked; other values a call depends on can block a request but are
+  never rewritten. Documents
   the proxy cannot read as text (PDF, URL or file sources) are forwarded uninspected, or refused with
   `input.reject_unscannable_documents: true`.
 - **Response scanning + streaming** — inspects model output too, with one extraction model for
@@ -813,6 +816,8 @@ injection:
     # enabled: true         # omitted = on in `ml` builds, off otherwise
     model_dir: models/injection   # ./scripts/fetch-model.sh injection
     threshold: 0.5          # P(injection) at/above which `block-ml-injection` fires
+    max_windows: 4          # 512-token windows read per text (about 1,850 tokens in full; longer
+                            # text is sampled from start to end). Each window is a full model run.
     optional: false         # false = refuse to start if the model can't load (fail-closed)
 
 input:
@@ -991,7 +996,8 @@ findings by category and detector — see the tags in the audit log too.
 
 ### Obfuscation resilience (evasion normalization)
 
-Attackers hide injections with zero-width characters, Unicode homoglyphs (`іgnore` with a Cyrillic
+Attackers hide injections with zero-width and other invisible characters, text written in Unicode tag
+characters (decoded and scanned too), Unicode homoglyphs (`іgnore` with a Cyrillic
 `і`), or base64 wrapping. A **normalization pre-pass** de-obfuscates a *copy* of the text before
 detection. Normalization is **not** a detector — it runs the *same* injection / secret / PII checks a
 second time on the cleaned-up copy (a **dual-scan**), so the original text is still what gets
@@ -1153,6 +1159,11 @@ would move that conclusion.
 
 **Measured limitations (numbers, not hedges).** These are documented gaps, not silent ones:
 
+- **A short instruction inside ordinary text gets past the ML classifier.** Four injected sentences
+  that score 1.00 with up to 200 characters of normal text around them scored about 0 at 1,600. Smaller
+  windows are not the answer: at 64 tokens the model caught all four but flagged 7 of 12 ordinary
+  documents, against 0 of 10 at 512 (small samples). The rules are what covers this case, for the
+  phrasings they know.
 - **Span truncation blind spot.** At the default `max_span_bytes: 4096`, an injection placed *after*
   the first 4 KB of a page is not seen (called DOCUMENTATION). Mitigation is architectural — the span
   cache should retain the matched tainted region, not the head of the page.

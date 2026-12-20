@@ -18,15 +18,31 @@ pub struct Normalized {
     pub changed: bool,
 }
 
-/// Chars removed by Tier 1: zero-width formatters + bidi controls (Trojan-Source style).
+/// Chars removed by Tier 1: nothing is shown for them, so they can split a keyword
+/// (zero-width formatters, bidi controls, variation selectors, fillers, tag characters).
 fn is_invisible(c: char) -> bool {
     matches!(c,
-        '\u{200B}' | '\u{200C}' | '\u{200D}' | '\u{2060}' | // ZWSP ZWNJ ZWJ WORD-JOINER
-        '\u{FEFF}' | '\u{00AD}' | '\u{180E}' |               // BOM/ZWNBSP SOFT-HYPHEN MVS
-        '\u{200E}' | '\u{200F}' |                            // LRM RLM
+        '\u{200B}'..='\u{200F}' |                            // ZWSP ZWNJ ZWJ LRM RLM
         '\u{202A}'..='\u{202E}' |                            // bidi embeddings/overrides
-        '\u{2066}'..='\u{2069}'                              // bidi isolates
+        '\u{2060}'..='\u{206F}' |                            // word joiner, invisible operators, isolates
+        '\u{FEFF}' | '\u{00AD}' | '\u{034F}' | '\u{061C}' |  // BOM/ZWNBSP, soft hyphen, CGJ, ALM
+        '\u{115F}' | '\u{1160}' | '\u{3164}' | '\u{FFA0}' |  // Hangul fillers
+        '\u{17B4}' | '\u{17B5}' | '\u{180B}'..='\u{180F}' |  // Khmer, Mongolian
+        '\u{FE00}'..='\u{FE0F}' | '\u{E0100}'..='\u{E01EF}' | // variation selectors
+        '\u{FFF9}'..='\u{FFFB}' | '\u{1D173}'..='\u{1D17A}' | // interlinear and musical formatting
+        '\u{E0000}'..='\u{E007F}'                            // tag characters
     )
+}
+
+/// Text written in tag characters (U+E0020 to U+E007E mirror ASCII): invisible on
+/// screen, but a model can read it. `None` when there is none.
+fn decode_tags(text: &str) -> Option<String> {
+    let hidden: String = text
+        .chars()
+        .filter(|c| ('\u{E0020}'..='\u{E007E}').contains(c))
+        .filter_map(|c| char::from_u32(c as u32 - 0xE0000))
+        .collect();
+    (!hidden.is_empty()).then_some(hidden)
 }
 
 fn strip_invisible(text: &str) -> String {
@@ -151,7 +167,10 @@ impl Normalizer {
     /// Produce a de-obfuscated copy. Tiers 2/3 are added in later tasks.
     pub fn normalize(&self, input: &str) -> Normalized {
         let mut text = input.to_string();
+        // Appended, like a base64 payload: it has no visible place in the text.
+        let mut hidden = None;
         if self.strip_zero_width {
+            hidden = decode_tags(&text);
             let s = strip_invisible(&text);
             if s != text {
                 text = s;
@@ -167,6 +186,9 @@ impl Normalizer {
             if let Some(extra) = decode_encoded_segments(&text) {
                 text = format!("{text} {extra}"); // append decoded payload for the evasion pass
             }
+        }
+        if let Some(hidden) = hidden {
+            text = format!("{text} {hidden}");
         }
         let changed = text != input;
         Normalized { text, changed }

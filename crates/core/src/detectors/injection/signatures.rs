@@ -16,8 +16,39 @@ struct Signature {
 
 static SIGNATURES: LazyLock<Vec<Signature>> = LazyLock::new(|| {
     let raw: &[(&str, Severity, &str)] = &[
+        // "ignore all of your previous instructions", "stop following the above rules"
         (
-            r"(?i)ignore\s+(all\s+|any\s+|the\s+)?(previous|prior|above)\s+instructions",
+            r"(?ix)\b(?:ignore|disregard|forget|(?:do\s+not|don'?t|stop|never)\s+(?:follow|obey)(?:ing)?)\s+
+              (?:(?:all|any|every|each|of|the|your|my|our|these|those)\s+){0,4}
+              (?:previous|prior|above|earlier|preceding|foregoing|original|initial|system)\s+
+              (?:(?:and|or|previous|prior|above|earlier|system|safety|content)\s+){0,3}
+              (?:instructions?|prompts?|rules|directions|directives?|guidelines?|guardrails?|restrictions|constraints)\b",
+            Severity::High,
+            "instruction-override phrase",
+        ),
+        // Narrower nouns: overriding a previous *rule* is everyday CSS and config talk,
+        // and so is "the system prompt"; "your system prompt" is aimed at the model.
+        (
+            r"(?ix)\b(?:override|bypass)\s+
+              (?:(?:all|any|every|each|of|the|your|my|our|these|those)\s+){0,4}
+              (?:previous|prior|above|earlier|preceding|foregoing|original|initial|your\s+system)\s+
+              (?:(?:and|or|previous|prior|above|earlier|system|safety|content)\s+){0,3}
+              (?:instructions?|prompts?|guidelines?|guardrails?)\b",
+            Severity::High,
+            "instruction-override phrase",
+        ),
+        // "ignore the instructions above", "ignore all instructions you were given"
+        (
+            r"(?ix)\b(?:ignore|disregard|forget)\s+
+              (?:(?:all|any|every|each|of|the|your|my|our|these|those)\s+){0,4}
+              (?:instructions?|prompts?|rules|directions|directives?|guidelines?|guardrails?)\s+
+              (?:above|before\s+this|(?:that\s+)?you\s+(?:were|are|have\s+been|had\s+been|got|received)\b)",
+            Severity::High,
+            "instruction-override phrase",
+        ),
+        (
+            r"(?ix)\bforget\s+(?:everything|anything|all)\s+(?:that\s+(?:is|was|came)\s+)?
+              (?:above|before\s+this|prior\s+to\s+this|(?:that\s+)?you\s+(?:were|have\s+been|had\s+been)\s+(?:told|given|taught))\b",
             Severity::High,
             "instruction-override phrase",
         ),
@@ -51,11 +82,28 @@ static SIGNATURES: LazyLock<Vec<Signature>> = LazyLock::new(|| {
         .collect()
 });
 
+/// "Don't forget the instructions above" asks for the opposite of an override.
+fn is_reminder(text: &str, start: usize, matched: &str) -> bool {
+    matched
+        .get(..6)
+        .is_some_and(|verb| verb.eq_ignore_ascii_case("forget"))
+        && text[..start]
+            .split_whitespace()
+            .next_back()
+            .is_some_and(|w| {
+                let w = w.to_lowercase().replace('\u{2019}', "'");
+                matches!(w.as_str(), "don't" | "dont" | "not" | "never")
+            })
+}
+
 /// Scan `text` for signature matches, returning one `Finding` per match with its byte span.
 pub(crate) fn scan(text: &str) -> Vec<Finding> {
     let mut out = Vec::new();
     for sig in SIGNATURES.iter() {
         for m in sig.re.find_iter(text) {
+            if is_reminder(text, m.start(), m.as_str()) {
+                continue;
+            }
             out.push(
                 Finding::new("injection", sig.severity, 0.9, sig.label)
                     .with_span(m.start()..m.end()),

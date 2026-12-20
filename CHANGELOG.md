@@ -14,6 +14,14 @@ All notable changes to this project are documented here. This project adheres to
   behaviour.
 
 ### Security
+- **Fewer ways around the injection rules** (#79). Text written in Unicode tag characters is decoded and
+  scanned, more invisible characters are stripped, and reworded overrides are recognised ("ignore all of
+  your previous instructions", "forget everything above").
+- **More of the request is scanned** (#79): tool-call arguments on both endpoints, MCP tool results, and
+  every phrase in tool definitions and `response_format`, not only descriptions.
+- **The ML classifier reads past the first 512 tokens** (#79), in up to 4 windows per text
+  (`injection.ml.max_windows`). Each window is a full model run, so long texts take longer; set 1 for the
+  old cost. A short instruction inside a long ordinary text can still pass it; see the README.
 - **Obfuscated PII is masked, not just detected** (#76). For an email written with a zero-width
   character or a fullwidth `＠`, the decision was Mask but the text was forwarded unchanged. The match
   is now placed in the original text and replaced there; everything else is forwarded byte for byte. If
