@@ -745,7 +745,7 @@ checks *who built it, from which workflow and tag*. Needs [cosign](https://docs.
 v2.4+ and, for provenance, the [GitHub CLI](https://cli.github.com/) (`gh attestation verify`, gh 2.49+).
 
 ```bash
-TAG=v0.4.0
+TAG=v0.5.0
 TARGET=x86_64-unknown-linux-gnu    # or aarch64-unknown-linux-gnu, x86_64-apple-darwin, aarch64-apple-darwin
 ARCHIVE="llm-firewall-${TAG}-${TARGET}.tar.gz"
 
@@ -1419,7 +1419,7 @@ not sufficient.
 | **v0.3 phase 13** | **Output moderation — the model-agnostic enforcement point.** Harmful *replies* refused at the proxy regardless of backend, so an operator can hold a policy line across models they don't control. Off by default, `flag` before `block`. Measured on a 50-example reply corpus at the shipped threshold: **84.0% harmful caught, 0.0% over-block on legitimate security content**. Building the corpus exposed and fixed a real defect — the injection rules were unscoped and ran on model replies, catching 0% of harm while over-blocking 16% of legitimate security answers. |
 | **v0.3.0** | Phases 08–13, and the first signed release: prebuilt binaries for Linux and macOS, SBOMs and SLSA provenance. |
 | **v0.4.0** | **Safer defaults.** The proxy listens on `127.0.0.1`, plain-`http://` upstreams are refused, upstream calls time out, and MCP pins use an unambiguous hash. |
-| **Unreleased** | **Fewer bypasses and false alarms.** Hidden text, reworded overrides and tool-call arguments are caught, the ML stage reads past 512 tokens, obfuscated PII is masked, ordinary replies are no longer blocked for a long URL or the word "reboot", more destructive commands are recognised, and the container runs as non-root. See the [changelog](CHANGELOG.md). |
+| **v0.5.0** | **Fewer bypasses and false alarms.** Hidden text, reworded overrides and tool-call arguments are caught, the ML stage reads past 512 tokens, obfuscated PII is masked, ordinary replies are no longer blocked for a long URL or the word "reboot", more destructive commands are recognised, and the container runs as non-root. See the [changelog](CHANGELOG.md). |
 
 ### Roadmap
 
