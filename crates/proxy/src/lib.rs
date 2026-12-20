@@ -90,7 +90,8 @@ fn build_injection(cfg: &config::InjectionMl) -> anyhow::Result<(InjectionDetect
 #[cfg(feature = "ml")]
 fn load_injection_ml(cfg: &config::InjectionMl) -> anyhow::Result<InjectionDetector> {
     let clf = llm_firewall_core::MlClassifier::load(&cfg.model_dir)
-        .map_err(|e| anyhow::anyhow!("load {}: {e:#}", cfg.model_dir))?;
+        .map_err(|e| anyhow::anyhow!("load {}: {e:#}", cfg.model_dir))?
+        .with_max_windows(cfg.max_windows);
     Ok(InjectionDetector::new()
         .with_ml(clf)
         .with_ml_threshold(cfg.threshold))

@@ -152,6 +152,9 @@ pub struct InjectionMl {
     pub model_dir: String,
     /// P(injection) at/above which the classifier flags (the model's boundary is 0.5).
     pub threshold: f32,
+    /// Windows of 512 tokens read per text (at least 1). A longer text is sampled evenly
+    /// from start to end. Each window costs a full model run (about a second on a laptop CPU).
+    pub max_windows: usize,
     /// Start without the classifier (warning only) if it cannot be loaded.
     pub optional: bool,
 }
@@ -162,6 +165,7 @@ impl Default for InjectionMl {
             enabled: None,
             model_dir: default_injection_model(),
             threshold: default_injection_threshold(),
+            max_windows: 4,
             optional: false,
         }
     }
@@ -497,6 +501,7 @@ mod tests {
         assert_eq!(c.injection.ml.wanted(), cfg!(feature = "ml"));
         assert_eq!(c.injection.ml.model_dir, "models/injection");
         assert!((c.injection.ml.threshold - 0.5).abs() < 1e-6);
+        assert_eq!(c.injection.ml.max_windows, 4);
         assert!(!c.injection.ml.optional, "fail-closed by default");
         assert!(!c.output_moderation.optional, "fail-closed by default");
     }
@@ -504,12 +509,13 @@ mod tests {
     #[test]
     fn injection_ml_parses_explicit_settings() {
         let c = Config::from_yaml(
-            "upstream: {}\ninjection:\n  ml:\n    enabled: true\n    model_dir: /opt/m\n    threshold: 0.3\n    optional: true\noutput_moderation:\n  enabled: true\n  optional: true\n",
+            "upstream: {}\ninjection:\n  ml:\n    enabled: true\n    model_dir: /opt/m\n    threshold: 0.3\n    max_windows: 9\n    optional: true\noutput_moderation:\n  enabled: true\n  optional: true\n",
         )
         .unwrap();
         assert!(c.injection.ml.wanted());
         assert_eq!(c.injection.ml.model_dir, "/opt/m");
         assert!((c.injection.ml.threshold - 0.3).abs() < 1e-6);
+        assert_eq!(c.injection.ml.max_windows, 9);
         assert!(c.injection.ml.optional);
         assert!(c.output_moderation.optional);
         let c = Config::from_yaml("upstream: {}\ninjection: { ml: { enabled: false } }\n").unwrap();

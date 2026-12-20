@@ -66,7 +66,7 @@ impl Detector for InjectionDetector {
         #[cfg(feature = "ml")]
         if let Some(clf) = &self.classifier {
             if should_escalate(&findings) {
-                if let Ok(p) = clf.predict(ctx.text) {
+                if let Ok(p) = clf.predict_until(ctx.text, self.ml_threshold) {
                     if p >= self.ml_threshold {
                         let severity = if p >= 0.85 {
                             Severity::High

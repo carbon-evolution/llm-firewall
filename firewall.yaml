@@ -21,6 +21,7 @@ injection:
   ml:
     model_dir: "models/injection"   # ./scripts/fetch-model.sh injection
     threshold: 0.5
+    max_windows: 4                  # 512-token windows read per text; each costs a model run
     optional: false
 # Request inspection. Documents/files that cannot be read as text (PDF, URL or file-id sources)
 # are forwarded uninspected by default; true refuses them (HTTP 400).
