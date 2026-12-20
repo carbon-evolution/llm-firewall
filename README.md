@@ -241,7 +241,7 @@ action signals, and put to a policy that returns `Allow`, `Ask`, or `Deny`.
 |---|---|---|
 | **Indirect prompt injection** | LLM01 | `injection` detector over tool results, subagent reports, and MCP tool descriptions — plus taint, which catches the *action* even when the text is unrecognizable |
 | **Data exfiltration** | LLM02 | `secret` / `pii` detectors over tool **arguments**, plus egress-host allowlisting and credential-path signals |
-| **Destructive & privilege actions** | LLM05 | Action classification (`rm -rf`, `git push --force`, `chmod`, `sudo`, `curl \| sh`, writes to credential paths) |
+| **Destructive & privilege actions** | LLM05 | Action classification (`rm -rf`, force pushes, `find -delete`, `chmod`, `sudo`, `curl \| sh`, writes to credential paths) |
 | **Subagent / MCP supply chain** | LLM06 | Authority containment (a child may never exceed its parent), plus injection scanning of tool descriptions |
 
 ### Reuse, not reinvention

@@ -1,0 +1,7 @@
+# Only what the build needs: keeps secrets, models (about 1.4 GB) and build output out of the image context.
+*
+!Cargo.toml
+!Cargo.lock
+!crates
+!policies
+!firewall.yaml
