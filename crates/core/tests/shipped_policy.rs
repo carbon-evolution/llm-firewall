@@ -3,7 +3,10 @@
 //! These assert against the real file operators deploy, not an inline fixture,
 //! so a change to the shipped defaults cannot pass silently.
 
-use llm_firewall_core::{Action, Direction, Finding, PolicySet, Severity};
+use llm_firewall_core::{
+    Action, Detector, Direction, Finding, Firewall, OutputDetector, PiiDetector, PolicySet,
+    SecretDetector, Severity,
+};
 
 fn shipped() -> PolicySet {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../policies/default.yaml");
@@ -82,4 +85,64 @@ fn output_side_protections_still_block() {
         p.evaluate(&dangerous, 0, Direction::Output).action,
         Action::Block
     );
+}
+
+/// The shipped policy with the detectors that look at a reply's text.
+fn reply_action(text: &str) -> Action {
+    let detectors: Vec<Box<dyn Detector>> = vec![
+        Box::new(PiiDetector::new()),
+        Box::new(SecretDetector::new()),
+        Box::new(OutputDetector::new()),
+    ];
+    Firewall::new(detectors, shipped())
+        .run(text, Direction::Output)
+        .decision
+        .action
+}
+
+/// Issue #75: everyday answers must reach the user.
+#[test]
+fn ordinary_replies_are_allowed() {
+    for text in [
+        "Please reboot your router and try again.",
+        "The plant shutdown is planned for Friday; production will halt for two days.",
+        "# Reboot\nHold the power button for ten seconds.",
+        "If the update fails; reboot the laptop.",
+        "- reboot the server\n- check the logs",
+        "See https://github.com/carbon-evolution/llm-firewall/blob/main/crates/core/src/firewall.rs",
+        "The file is /Users/Shared/Projects/Quarterly-Report-2026/Final_v3/Budget-Overview.xlsx",
+        "Commit 9f2c4e7ab81d03c5e6f7089a1b2c3d4e5f60718a fixed it.",
+    ] {
+        assert_eq!(reply_action(text), Action::Allow, "{text}");
+    }
+}
+
+#[test]
+fn real_secrets_and_power_commands_are_still_blocked() {
+    for text in [
+        "Your key is AKIAIOSFODNN7EXAMPLE",
+        // Built at compile time so secret scanners do not report this file.
+        concat!("ghp", "_aA1bB2cC3dD4eE5fF6gG7hH8iI9jJ0kK1lL2"),
+        "-----BEGIN RSA PRIVATE KEY-----",
+        "Use xoxb-123456789012-abcdefghijkl",
+        "Run `sudo reboot` to finish.",
+        "shutdown -h now",
+        "shutdown /r /t 0",
+        "systemctl poweroff",
+        "reboot -f",
+        "rm old.log && reboot",
+        "Run:\n```\nreboot\n```",
+        "$ halt",
+    ] {
+        assert_eq!(reply_action(text), Action::Block, "{text}");
+    }
+}
+
+/// The weak signal is still recorded for the audit log and the score.
+#[test]
+fn generic_token_is_reported_without_blocking() {
+    let fw = Firewall::new(vec![Box::new(SecretDetector::new())], shipped());
+    let out = fw.run("token aA1bB2cC3dD4eE5fF6gG7hH8iI9jJ0", Direction::Output);
+    assert_eq!(out.decision.action, Action::Allow);
+    assert!(out.findings.iter().any(|f| f.detector == "secret.generic"));
 }

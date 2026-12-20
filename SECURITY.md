@@ -181,8 +181,9 @@ Docker image) run the rule layer only, whose recall on paraphrased and multiling
   detected (`crates/core/src/detectors/secret.rs`); an AWS key in a prompt scored 93 and was blocked by
   `block-high-risk`. Emails and card numbers are masked before forwarding — verified on the wire
   (`‹EMAIL›`, `‹CREDIT_CARD›`); a US-format phone number was not masked.
-- ✅ Output: `block-secret-output` blocks a secret in a non-streamed reply (verified on both endpoints,
-  HTTP 502).
+- ✅ Output: `block-secret-output` blocks a recognised secret (provider key, JWT, private key) in a
+  non-streamed reply (verified on both endpoints, HTTP 502). A generic high-entropy token is reported
+  but no longer blocks by itself, because ordinary URLs and file paths match it (#75).
 - ✅ **Every output surface of a non-streamed reply is scanned — fixed in this PR.** *Was:* only
   `choices[0].message.content` (OpenAI) and text blocks (Anthropic) were scanned; secrets in further
   choices (`n > 1`), `tool_calls` arguments / `tool_use` input, or non-200 upstream bodies reached the

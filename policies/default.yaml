@@ -31,7 +31,11 @@ policies:
     when: { detector: pii }
     action: mask
   - name: block-secret-output
-    when: { detector: secret, direction: output }
+    # `min_severity: medium` leaves out `secret.generic` (Low): any long token, which
+    # includes ordinary URLs, file paths and commit ids. It is still reported and
+    # scored. Recognised provider keys, JWTs and private keys are High or Critical.
+    # To block generic tokens as well, remove min_severity.
+    when: { detector: secret, direction: output, min_severity: medium }
     action: block
     message: "Blocked: secret in model output"
   - name: block-dangerous-output

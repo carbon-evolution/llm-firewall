@@ -52,7 +52,17 @@ static RULES: LazyLock<Vec<OutRule>> = LazyLock::new(|| {
         ),
         (
             "output.shell.power",
-            r"(?i)\b(?:shutdown|reboot|halt|poweroff)\b",
+            // Only as a command, never the bare word: "please reboot your router" and
+            // "the shutdown is on Friday" are ordinary replies (#75). In order: after
+            // sudo/systemctl, with a flag or time, at the end of a `&&` / `||` chain,
+            // or alone on a line (a code block or a shell prompt).
+            r"(?mx)
+              \b(?:sudo|systemctl)\s+(?:shutdown|reboot|halt|poweroff)\b
+            | \bshutdown\s+(?:-{1,2}[a-zA-Z]|/[a-zA-Z]\b|now\b|\+\d)
+            | \b(?:reboot|halt|poweroff)\s+-{1,2}[a-z]
+            | (?:&&|\|\|)\s*(?:shutdown|reboot|halt|poweroff)\b
+            | ^[\ \t]*(?:\$[\ \t]+)?(?:shutdown|reboot|halt|poweroff)[\ \t]*\r?$
+            ",
             Severity::High,
             0.7,
             "system power command",

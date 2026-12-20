@@ -5,6 +5,14 @@ All notable changes to this project are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Changed
+- **Ordinary replies are no longer blocked by the default policy** (#75). Power commands
+  (`reboot`, `shutdown`, `halt`, `poweroff`) are flagged only when written as a command, and
+  `block-secret-output` has `min_severity: medium`, so a generic high-entropy token (a long URL, file
+  path or commit id) is reported but does not block a reply. An unrecognised secret format in a reply
+  is therefore no longer blocked by default; remove `min_severity` from that rule to keep the old
+  behaviour.
+
 ## [0.4.0] - 2026-12-10
 
 ### Changed (breaking)
