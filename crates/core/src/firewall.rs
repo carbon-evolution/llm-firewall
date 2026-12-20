@@ -56,14 +56,17 @@ impl Firewall {
 
     /// Inspect `text` moving in `direction`; return the decision + evidence.
     ///
-    /// Dual-scan: the ORIGINAL text is scanned first — those findings are the only ones
-    /// allowed to reach `mask` (their byte-spans are valid). If a normalizer is attached
-    /// and it actually changes the text, the NORMALIZED copy is scanned too, purely for
-    /// block/flag/score signal (spans dropped). Obfuscation is never itself a signal —
+    /// Dual-scan: the ORIGINAL text is scanned first. If a normalizer is attached and it
+    /// actually changes the text, the NORMALIZED copy is scanned too and its findings
+    /// count for the decision. Their spans refer to the copy, so they are dropped from
+    /// the outcome; for masking they are mapped back to the original bytes, and a match
+    /// that has no place there turns the Mask into a Block (#76). Obfuscation is never itself a signal —
     /// only a real detector hit on the de-obfuscated text is.
     pub fn run(&self, text: &str, direction: Direction) -> Outcome {
         let mut findings = self.detect(text, direction);
-        let mask_findings = findings.clone();
+        let mut mask_findings = findings.clone();
+        let mut hidden = Vec::new(); // normalized-pass findings, spans in `normalized`
+        let mut normalized = String::new();
 
         if let Some(n) = &self.normalizer {
             let Normalized {
@@ -72,6 +75,8 @@ impl Firewall {
             } = n.normalize(text);
             if changed {
                 let mut evasion = self.detect(&norm, direction);
+                hidden = evasion.clone();
+                normalized = norm;
                 for f in &mut evasion {
                     f.span = None; // spans map to normalized bytes, not the original
                 }
@@ -80,18 +85,59 @@ impl Firewall {
         }
 
         let score = score_findings(&findings);
-        let decision = self.policy.evaluate(&findings, score.score, direction);
-        let transformed_text = if decision.action == Action::Mask {
-            Some(mask(text, &mask_findings)) // original-span findings only
-        } else {
-            None
-        };
+        let mut decision = self.policy.evaluate(&findings, score.score, direction);
+        let mut transformed_text = None;
+        if decision.action == Action::Mask {
+            let (placed, all_placed) = self.place(text, &normalized, hidden, direction);
+            if all_placed {
+                mask_findings.extend(placed);
+                transformed_text = Some(mask(text, &mask_findings));
+            } else {
+                decision.action = Action::Block;
+                decision.message =
+                    Some("Blocked: sensitive text is encoded and cannot be masked".into());
+            }
+        }
         Outcome {
             decision,
             score,
             findings,
             transformed_text,
         }
+    }
+
+    /// Move normalized-pass findings onto the original text. The flag is false when one
+    /// that the policy would mask has no position there (a decoded base64 payload).
+    fn place(
+        &self,
+        text: &str,
+        normalized: &str,
+        hidden: Vec<Finding>,
+        direction: Direction,
+    ) -> (Vec<Finding>, bool) {
+        let Some(n) = self.normalizer.as_ref().filter(|_| !hidden.is_empty()) else {
+            return (Vec::new(), true);
+        };
+        let mapped = n.map_to_original(text);
+        // Positions only carry over if both describe the same text.
+        let same_text = normalized.starts_with(&mapped.text);
+        let mut placed = Vec::new();
+        let mut all_placed = true;
+        for mut f in hidden {
+            let Some(span) = f.span.take() else { continue };
+            f.span = mapped.original_span(&span).filter(|_| same_text);
+            if f.span.is_some() {
+                placed.push(f);
+            } else if self
+                .policy
+                .evaluate(std::slice::from_ref(&f), 0, direction)
+                .action
+                == Action::Mask
+            {
+                all_placed = false;
+            }
+        }
+        (placed, all_placed)
     }
 }
 
@@ -232,5 +278,48 @@ default: allow
         // phrase → must NOT block/flag.
         let out = fw.run("а е о — just greeting you", Direction::Input);
         assert_eq!(out.decision.action, Action::Allow);
+    }
+
+    fn masking_firewall(n: Normalizer) -> Firewall {
+        Firewall::new(vec![Box::new(PiiDetector::new())], policy()).with_normalizer(n)
+    }
+
+    #[test]
+    fn masks_obfuscated_pii_in_the_original_text() {
+        let fw = masking_firewall(Normalizer::default());
+        for (text, want) in [
+            ("to bob\u{200B}@example.com ok", "to ‹EMAIL› ok"),
+            ("to bob\u{FF20}example.com ok", "to ‹EMAIL› ok"),
+            // Part of the address was already visible; the rest must not be left behind.
+            ("to al\u{200B}ice@example.com ok", "to ‹EMAIL› ok"),
+            // Fullwidth digits.
+            ("ssn \u{FF11}\u{FF12}\u{FF13}-45-6789.", "ssn ‹SSN›."),
+            // Everything outside the match keeps its exact bytes, obfuscated or not.
+            (
+                "Caf\u{E9} \u{200B}\u{FF21} b\u{43E}b@example.com \u{D55C}\u{AE00} \u{1F600}",
+                "Caf\u{E9} \u{200B}\u{FF21} ‹EMAIL› \u{D55C}\u{AE00} \u{1F600}",
+            ),
+            ("a@example.com, c\u{200B}d@example.com", "‹EMAIL›, ‹EMAIL›"),
+        ] {
+            let out = fw.run(text, Direction::Input);
+            assert_eq!(out.decision.action, Action::Mask, "{text:?}");
+            assert_eq!(out.transformed_text.as_deref(), Some(want), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn blocks_when_pii_cannot_be_placed_in_the_original() {
+        // base64 of "mail bob@example.com please": the decoded text has no position
+        // in the original, so it cannot be masked and must not be forwarded.
+        let fw = masking_firewall(Normalizer {
+            decode_encoded: true,
+            ..Normalizer::default()
+        });
+        let out = fw.run(
+            "note bWFpbCBib2JAZXhhbXBsZS5jb20gcGxlYXNl",
+            Direction::Input,
+        );
+        assert_eq!(out.decision.action, Action::Block);
+        assert!(out.transformed_text.is_none());
     }
 }

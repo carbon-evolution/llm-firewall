@@ -13,6 +13,12 @@ All notable changes to this project are documented here. This project adheres to
   is therefore no longer blocked by default; remove `min_severity` from that rule to keep the old
   behaviour.
 
+### Security
+- **Obfuscated PII is masked, not just detected** (#76). For an email written with a zero-width
+  character or a fullwidth `＠`, the decision was Mask but the text was forwarded unchanged. The match
+  is now placed in the original text and replaced there; everything else is forwarded byte for byte. If
+  it has no place there (PII inside base64, with `decode_encoded` on), the request is blocked.
+
 ## [0.4.0] - 2026-12-10
 
 ### Changed (breaking)

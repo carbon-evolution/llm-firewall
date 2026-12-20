@@ -138,7 +138,10 @@ pub fn check_text(text: &str) {
         assert_spans_valid(text, &raw);
         check_mask(text, &raw);
         if let Some(masked) = out.transformed_text {
-            assert_eq!(masked, llm_firewall_core::mask(text, &raw));
+            // Text the normalizer changes may have further regions masked (#76).
+            if !full_normalizer().normalize(text).changed {
+                assert_eq!(masked, llm_firewall_core::mask(text, &raw));
+            }
         }
     }
 }
