@@ -22,4 +22,6 @@ COPY policies/ ./policies/
 # to trusted networks (e.g. `-p 127.0.0.1:8080:8080`). Override with -e LLM_FW_BIND.
 ENV LLM_FW_BIND=0.0.0.0:8080
 EXPOSE 8080
+# No account of its own, nothing to write: a numeric id so Kubernetes can check runAsNonRoot.
+USER 65532:65532
 ENTRYPOINT ["llm-firewall"]

@@ -11,6 +11,7 @@ spec:
     metadata:
       labels: { app: myapp }
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: app
           image: myapp:latest
@@ -27,3 +28,14 @@ spec:
               value: "127.0.0.1:8080"
             - name: LLM_FW_OPENAI_BASE
               value: "https://api.openai.com"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+            seccompProfile: { type: RuntimeDefault }
+          resources:
+            requests: { cpu: 100m, memory: 64Mi }
+            limits: { memory: 512Mi }

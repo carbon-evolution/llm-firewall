@@ -6,6 +6,12 @@ All notable changes to this project are documented here. This project adheres to
 ## [Unreleased]
 
 ### Changed
+- **The container runs as a non-root user** (uid 65532) (#80). A mounted config or policy file must be
+  readable by it. The Kubernetes example adds a read-only root filesystem, no capabilities, no privilege
+  escalation and no service account token.
+- **More commands count as destructive in the agent firewall** (#80): every form of a force push (`-f`,
+  `+ref`), remote deletes and mirrors, `git clean -f`, `find … -delete` or `-exec rm`, `xargs rm` and
+  `rm --recursive`. Git options before the subcommand (`git -C dir push`) no longer hide it.
 - **Ordinary replies are no longer blocked by the default policy** (#75). Power commands
   (`reboot`, `shutdown`, `halt`, `poweroff`) are flagged only when written as a command, and
   `block-secret-output` has `min_severity: medium`, so a generic high-entropy token (a long URL, file
