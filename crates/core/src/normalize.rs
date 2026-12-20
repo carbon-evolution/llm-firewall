@@ -1,10 +1,12 @@
 //! Obfuscation/evasion normalization: produce a de-obfuscated copy of text so the
 //! detectors catch attacks hidden by zero-width chars, Unicode confusables, or
-//! encoding. PURE: no I/O. Never used to rewrite forwarded/masked text — the firewall
-//! runs a dual-scan and masks only from the original-text pass (see `firewall.rs`).
+//! encoding. PURE: no I/O. The copy itself is never forwarded: the firewall runs a
+//! dual-scan and masks the original text, using `map_to_original` to place what only
+//! the normalized pass found (see `firewall.rs`).
 
 use base64::Engine as _;
 use regex::Regex;
+use std::ops::Range;
 use std::sync::LazyLock;
 use unicode_normalization::char::is_combining_mark;
 use unicode_normalization::UnicodeNormalization;
@@ -105,9 +107,9 @@ static B64_SEG: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"[A-Za-z0-9+/]{20,}={0,2}").expect("b64 regex"));
 
 /// Decode base64-looking segments and return their concatenated printable UTF-8 payloads.
-/// Kept separate from the text so the caller can *append* (never substitute) — the decoded
-/// bytes have no positional mapping to the original, and the firewall never masks from the
-/// normalized pass, so appending is safe.
+/// Kept separate from the text so the caller can *append* (never substitute): the decoded
+/// bytes have no position in the original, so a finding in them cannot be masked and the
+/// firewall blocks instead.
 fn decode_encoded_segments(text: &str) -> Option<String> {
     let mut decoded = Vec::new();
     for m in B64_SEG.find_iter(text) {
@@ -169,6 +171,88 @@ impl Normalizer {
         let changed = text != input;
         Normalized { text, changed }
     }
+}
+
+/// De-obfuscated text (tiers 1 and 2) that remembers where each character came from.
+pub(crate) struct Mapped {
+    pub text: String,
+    /// For each char of `text`: its byte offset there, and the bytes of the original
+    /// text it was made from. Sorted by offset.
+    chars: Vec<(usize, Range<usize>)>,
+}
+
+impl Mapped {
+    fn push(&mut self, c: char, source: Range<usize>) {
+        self.chars.push((self.text.len(), source));
+        self.text.push(c);
+    }
+
+    /// The original bytes behind a span of `text`, hidden characters inside it
+    /// included. `None` for an empty span or one that reaches past the end.
+    pub fn original_span(&self, span: &Range<usize>) -> Option<Range<usize>> {
+        if span.is_empty() || span.end > self.text.len() {
+            return None;
+        }
+        // The char holding byte `at` is the last one starting at or before it.
+        let source = |at: usize| {
+            let i = self.chars.partition_point(|(offset, _)| *offset <= at);
+            self.chars.get(i.checked_sub(1)?).map(|(_, r)| r.clone())
+        };
+        Some(source(span.start)?.start..source(span.end - 1)?.end)
+    }
+}
+
+/// Hangul jamo and Kirat Rai vowels: with combining marks gone, the only characters NFC
+/// still joins with their neighbours.
+fn joins_neighbours(c: char) -> bool {
+    matches!(c, '\u{1100}'..='\u{11FF}' | '\u{16D63}'..='\u{16D6A}')
+}
+
+impl Normalizer {
+    /// Same text as `normalize` without the appended base64 payload, plus the position
+    /// of each character in `input`, so a match in it can be masked in the original.
+    pub(crate) fn map_to_original(&self, input: &str) -> Mapped {
+        let mut out = Mapped {
+            text: String::with_capacity(input.len()),
+            chars: Vec::with_capacity(input.len()),
+        };
+        let mut run = String::new();
+        let mut run_source = 0..0;
+        for (at, c) in input.char_indices() {
+            let source = at..at + c.len_utf8();
+            if self.strip_zero_width && is_invisible(c) {
+                continue;
+            }
+            if !self.fold_homoglyphs {
+                out.push(c, source);
+                continue;
+            }
+            for d in std::iter::once(c).nfkd().filter(|&d| !is_combining_mark(d)) {
+                if joins_neighbours(d) {
+                    if run.is_empty() {
+                        run_source = source.clone();
+                    }
+                    run.push(d);
+                    run_source.end = source.end;
+                    continue;
+                }
+                flush_run(&mut out, &mut run, &run_source);
+                for n in std::iter::once(d).nfc() {
+                    out.push(confusable_to_ascii(n).unwrap_or(n), source.clone());
+                }
+            }
+        }
+        flush_run(&mut out, &mut run, &run_source);
+        out
+    }
+}
+
+/// Compose a run of joining characters; each result maps to the whole run.
+fn flush_run(out: &mut Mapped, run: &mut String, source: &Range<usize>) {
+    for c in run.nfc() {
+        out.push(c, source.clone());
+    }
+    run.clear();
 }
 
 #[cfg(test)]
@@ -266,5 +350,41 @@ mod tests {
         assert_eq!(out.text, "ignore");
         assert!(out.changed);
         assert!(!n.normalize("ignore").changed);
+    }
+
+    #[test]
+    fn mapped_text_equals_the_normalized_text() {
+        let samples = [
+            "plain",
+            "ig\u{200B}n\u{43E}re \u{FF41}ll",
+            "i\u{0301}gnore caf\u{E9}",
+            "\u{D55C}\u{AE00} \u{1112}\u{1161}\u{11AB}\u{1100}\u{1173}\u{11AF}", // precomposed and jamo
+            "\u{FB01}ne \u{33C2} \u{2126} \u{1F600}", // ligature, squared a.m., ohm, emoji
+            "\u{304C} \u{304B}\u{3099} \u{0939}\u{093F}",
+            "\u{16D68} \u{16D63}\u{16D67}\u{16D67}", // Kirat Rai vowels
+        ];
+        for zero_width in [false, true] {
+            for homoglyphs in [false, true] {
+                let n = Normalizer {
+                    strip_zero_width: zero_width,
+                    fold_homoglyphs: homoglyphs,
+                    decode_encoded: false,
+                };
+                for s in samples {
+                    assert_eq!(n.map_to_original(s).text, n.normalize(s).text, "{s:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn original_span_covers_hidden_characters_inside_the_match_only() {
+        let text = "x \u{200B}a\u{200B}\u{FF42}\u{200B} y";
+        let m = Normalizer::default().map_to_original(text);
+        assert_eq!(m.text, "x ab y");
+        let span = m.original_span(&(2..4)).unwrap();
+        assert_eq!(&text[span], "a\u{200B}\u{FF42}");
+        assert!(m.original_span(&(4..99)).is_none());
+        assert!(m.original_span(&(3..3)).is_none());
     }
 }
