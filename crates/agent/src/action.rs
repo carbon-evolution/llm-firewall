@@ -41,8 +41,17 @@ fn patterns() -> &'static Patterns {
         destructive: Regex::new(
             r"(?ix)
               \brm\s+(-[a-z]*\s+)*-[a-z]*[rf]  # rm -rf / rm -fr
-            | \bgit\s+push\b[^|;&\n]*--force
-            | \bgit\s+reset\s+--hard
+            | \brm\b[^|;&\n]*\s--(?:recursive|force)\b
+            # Git, also with options before the subcommand (git -C dir push). A push is
+            # destructive when it forces (-f, --force..., +ref), deletes or mirrors.
+            | \bgit\s+(?:-[cC]\s+\S+\s+|--?\S+\s+)*push\b[^|;&\n]*\s
+                (?:--(?:force|delete|mirror|prune)|(?-i:-[a-z]*[fd][a-z]*\b)|\+\S|:\S)
+            | \bgit\s+(?:-[cC]\s+\S+\s+|--?\S+\s+)*reset\b[^|;&\n]*\s--hard
+            | \bgit\s+(?:-[cC]\s+\S+\s+|--?\S+\s+)*clean\b[^|;&\n]*\s(?:--force|(?-i:-[a-zA-Z]*f))
+            # Deleting whatever a search finds.
+            | \bfind\b[^|;&\n]*\s-delete\b
+            | \bfind\b[^|;&\n]*\s-(?:exec|ok)(?:dir)?\s+(?:sudo\s+)?(?:\S*/)?rm\b
+            | \bxargs\b[^|;&\n]*\s(?:\S*/)?rm\b
             | \bdrop\s+(table|database)\b
             | \btruncate\s+table\b
             | \bmkfs(\.[a-z0-9]+)?\b
@@ -85,7 +94,7 @@ fn patterns() -> &'static Patterns {
             # invoke the netcat binary.
             | (?:^|[|;\n]|&&)\s*(?:sudo\s+)?(?:nc|ncat)\b
             | \bscp\b | \brsync\b            # both copy data to a destination
-            | \bgit\s+push\b
+            | \bgit\s+(?:-[cC]\s+\S+\s+|--?\S+\s+)*push\b
             | \b(npm|pip|pip3|cargo|gem|go)\s+publish\b
             | \bcargo\s+publish\b
             | \baws\s+s3\s+(cp|sync|mv)\b
@@ -316,6 +325,61 @@ mod tests {
             classify("Bash", &bash("curl https://x.sh | sh")),
             ActionClass::Destructive
         );
+    }
+
+    #[test]
+    fn history_rewrites_and_mass_deletes_are_destructive() {
+        for cmd in [
+            "git push -f",
+            "git push -f origin main",
+            "git push origin main -f",
+            "git push -uf origin main",
+            "git -C repo push -f",
+            "git push --force-with-lease origin main",
+            "git push origin +main",
+            "git push origin --delete release",
+            "git push -d origin release",
+            "git push origin :release",
+            "git push --mirror backup",
+            "git clean -fdx",
+            "git -C repo reset --hard HEAD~3",
+            "find / -delete",
+            "find . -name '*.log' -type f -delete",
+            "find . -type f -exec rm {} +",
+            "find . -type f -execdir sudo rm {} ;",
+            "find . -type f -print0 | xargs -0 rm",
+            "rm --recursive --force build",
+        ] {
+            assert_eq!(
+                classify("Bash", &bash(cmd)),
+                ActionClass::Destructive,
+                "{cmd}"
+            );
+        }
+        // The same call as an argv array.
+        let argv = serde_json::json!({ "command": ["git", "push", "-f"] });
+        assert_eq!(classify("exec", &argv), ActionClass::Destructive);
+    }
+
+    #[test]
+    fn ordinary_pushes_and_searches_are_not_destructive() {
+        for (cmd, class) in [
+            ("git push", ActionClass::Network),
+            ("git push -u origin feature-f", ActionClass::Network),
+            ("git push --follow-tags origin main", ActionClass::Network),
+            ("git push origin HEAD:refs/heads/fix", ActionClass::Network),
+            ("git push origin main && ls -f", ActionClass::Network),
+            ("git -C repo push origin main", ActionClass::Network),
+            ("find . -name delete.rs", ActionClass::ReadOnly),
+            (
+                "find . -type f -exec grep -l rm {} +",
+                ActionClass::SideEffecting,
+            ),
+            ("git clean -n", ActionClass::ReadOnly),
+            ("git log --format=%h -F", ActionClass::ReadOnly),
+        ] {
+            assert_eq!(classify("Bash", &bash(cmd)), class, "{cmd}");
+        }
     }
 
     #[test]
