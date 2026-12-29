@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Every YAML document the binaries load through serde-saphyr: the content policy
 //! (`PolicySet`), the agent policy (`AgentPolicySet`), the proxy config and the
 //! agentfw daemon config. These are operator-supplied, but policy files get shared

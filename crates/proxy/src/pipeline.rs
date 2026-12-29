@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Turn a `Firewall` verdict over each message into a proxy-level decision.
 
 use llm_firewall_core::{Action, Direction, Firewall, Outcome};

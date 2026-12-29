@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! PII detection: structured identifiers via regex; credit cards Luhn-validated.
 
 use std::sync::LazyLock;

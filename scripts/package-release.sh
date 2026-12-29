@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Arthur Lin (carbon-evolution)
+#
 # Package already-built release binaries for one target into
 #   <out-dir>/llm-firewall-<tag>-<target>.tar.gz
 # containing a single top-level directory with the binaries, the default

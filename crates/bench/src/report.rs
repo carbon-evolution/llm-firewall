@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Generate an OWASP LLM Top 10 (2025) coverage + risk report from the configured
 //! firewall and a labeled dataset. Renders Markdown: a capability matrix (which OWASP
 //! categories the active detectors map to) plus observed findings aggregated by category.

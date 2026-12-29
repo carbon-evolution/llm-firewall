@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Content moderation (Trust & Safety) — a DeBERTa-v2/v3 multi-label harmful-content
 //! classifier (e.g. `duanyu027/moderation_0703_deberta_v3_small`, OpenAI-style
 //! categories: hate / harassment / self-harm / sexual / violence …). Feature-gated (`ml`).

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Render evaluation results as the head-to-head Markdown table + JSON.
 
 use crate::evaluate::EvalResult;

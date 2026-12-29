@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Pin the behaviour of the *shipped* `policies/default.yaml`.
 //!
 //! These assert against the real file operators deploy, not an inline fixture,

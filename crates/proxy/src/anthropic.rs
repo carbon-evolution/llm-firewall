@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Minimal Anthropic Messages API request model (`POST /v1/messages`).
 //!
 //! Anthropic's schema differs from OpenAI's: `system` is a top-level field (a string

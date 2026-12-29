@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! The end-to-end engine: run detectors, score, apply policy, mask if required.
 
 use crate::{

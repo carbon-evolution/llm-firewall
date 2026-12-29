@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Map detector ids to recognized security frameworks:
 //! **OWASP LLM Top 10 (2025)** and **MITRE ATLAS** techniques. Every `Finding` is
 //! auto-tagged from its detector id so the audit log and compliance report speak the

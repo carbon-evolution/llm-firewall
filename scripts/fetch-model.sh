@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Arthur Lin (carbon-evolution)
+#
 # Fetch the ML model assets with plain curl (resumable, no huggingface CLI, no auth
 # needed for these open models). If the primary host is slow/throttled, set
 # HF_HOST=https://hf-mirror.com for a mirror.

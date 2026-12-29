@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Throwaway probe: print P(injection) for a few prompts. Run with:
 //! `cargo run -p llm-firewall-core --features ml --release --example ml_probe`
 #[cfg(feature = "ml")]

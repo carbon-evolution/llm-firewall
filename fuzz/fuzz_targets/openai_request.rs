@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! An OpenAI `POST /v1/chat/completions` body, handled the way the proxy handles it:
 //! parse into `ChatRequest`, run `decide_input` (scan + mask every message) under the
 //! shipped policy and under a mask-everything policy, re-serialize what would be

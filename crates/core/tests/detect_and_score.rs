@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! End-to-end: a real `Detector` output flowing into `score_findings`.
 //! Locks the cross-module seam every later plan (PII/secret detectors, ML stage,
 //! policy engine, proxy) builds on.

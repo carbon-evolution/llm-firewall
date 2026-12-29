@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Flat, first-match YAML policy engine. Policy is data, not code.
 
 use serde::Deserialize;

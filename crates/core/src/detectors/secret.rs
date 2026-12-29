@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Secret detection: high-precision provider patterns + a generic high-entropy gate.
 
 use std::sync::LazyLock;

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Stage C: DeBERTa-v2 sequence classifier via candle. Feature-gated (`ml`).
 //!
 //! Targets the strong open prompt-injection classifiers (ProtectAI / Prompt-Guard /

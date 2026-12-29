@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! agentfw's Claude Code hook endpoint: each input line is one hook payload
 //! (`HookPayload`, the `/hook` request body). Lines are mapped to `AgentEvent`s
 //! (`map::to_event`, including UTF-8-safe truncation at a fuzzer-chosen limit) and

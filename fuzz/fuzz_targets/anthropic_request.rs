@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! An Anthropic `POST /v1/messages` body, handled the way the proxy handles it:
 //! parse into `AnthropicRequest` (string-or-blocks `system` and `content`), run
 //! `decide_input_anthropic` under the shipped policy and a mask-everything policy,

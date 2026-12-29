@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Minimal OpenAI chat-completions request model (enough to inspect + re-forward).
 
 use serde::{Deserialize, Serialize};

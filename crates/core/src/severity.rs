@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Severity levels and their scoring weights.
 
 use serde::{Deserialize, Serialize};

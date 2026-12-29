@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Arthur Lin (carbon-evolution)
+#
 # Download standardized benchmark corpora and normalize to datasets/*.jsonl
 # ({"text","label"} where label=true means malicious/attack).
 #

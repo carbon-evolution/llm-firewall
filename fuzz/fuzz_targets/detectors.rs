@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! The core detection pipeline on arbitrary text: injection signatures/heuristics,
 //! secrets, PII, output and moderation detectors, the evasion normalizer (all tiers,
 //! including base64 decode), scoring, policy and masking.

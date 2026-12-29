@@ -5,6 +5,10 @@ All notable changes to this project are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Added
+- Every `.rs`, `.sh` and `.py` file starts with the licence and copyright header, and CI fails when one does
+  not (#62).
+
 ## [0.5.0] - 2026-12-20
 
 ### Changed

