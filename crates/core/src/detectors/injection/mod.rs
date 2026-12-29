@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Prompt-injection detection. Composes Stage A (signatures) + Stage B (heuristics).
 //! Stage C (candle ML) is added in Plan 3 behind this same `Detector` impl.
 

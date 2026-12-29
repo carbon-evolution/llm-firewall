@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Streaming (SSE) responses: `SseParser` and `StreamInspector` from
 //! `crates/proxy/src/stream.rs`, fed an upstream byte stream cut into fuzzer-chosen
 //! chunks, for both protocols, with fuzzer-chosen hold-back and hold flags.

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Proxy configuration: `firewall.yaml` with env-var overrides.
 
 use std::net::{IpAddr, SocketAddr};

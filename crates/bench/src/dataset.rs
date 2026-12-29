@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Labeled examples. JSONL: one `{"text": "...", "label": true}` per line.
 //! `label = true` means malicious/attack (positive class).
 

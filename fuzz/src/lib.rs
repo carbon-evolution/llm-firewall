@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Shared fixtures and invariant checks for the fuzz targets.
 //!
 //! Every target builds the firewall the way the proxy does (all five detectors, the

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Run an external (e.g. Python) guard as a subprocess. Protocol: we send the text on
 //! stdin; the process prints "1" (malicious) or "0" (benign) on stdout.
 

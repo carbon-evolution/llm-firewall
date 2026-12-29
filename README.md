@@ -1482,7 +1482,7 @@ The next levels build on passing. Full criteria: [silver](https://www.bestpracti
 |---|---|
 | Two or more unassociated significant contributors; bus factor of 2 or more | ⬜ To do |
 | Every change reviewed by a second person, with documented review standards | ⬜ To do |
-| Copyright and SPDX license notice in every source file | 🟡 Partly (47 of the `.rs` files still lack the header, [#62](https://github.com/carbon-evolution/llm-firewall/issues/62)) |
+| Copyright and SPDX license notice in every source file | ✅ In place (every `.rs`, `.sh` and `.py` file; [`check-spdx.sh`](scripts/check-spdx.sh) runs in CI) |
 | Reproducible builds | ⬜ To do |
 | Statement coverage of 90% and branch coverage of 80% | 🟡 Partly (90.2% of lines in CI; branch coverage not measured yet) |
 | Independent security review in the last 5 years | ⬜ To do |

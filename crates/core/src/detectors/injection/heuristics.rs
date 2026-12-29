@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Stage B: cheap heuristics that catch novel phrasings signatures miss.
 //! Produces at most one aggregate `Finding`; confidence scales with the heuristic score.
 

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 """Obfuscate the MALICIOUS rows of a {text,label} jsonl using the same evasion
 techniques trusted red-team tools apply (Unicode UTS #39 confusables, Trojan-Source
 zero-width, NVIDIA garak / Microsoft PyRIT base64). Benign rows pass through unchanged

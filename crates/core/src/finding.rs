@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! A single structured detector result. Detectors NEVER return bare bools —
 //! scoring, masking, and audit all consume this one shape.
 

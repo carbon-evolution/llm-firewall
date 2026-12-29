@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Obfuscation/evasion normalization: produce a de-obfuscated copy of text so the
 //! detectors catch attacks hidden by zero-width chars, Unicode confusables, or
 //! encoding. PURE: no I/O. The copy itself is never forwarded: the firewall runs a

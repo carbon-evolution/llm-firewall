@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Arthur Lin (carbon-evolution)
+#
 # Print GitHub Release notes for a tag: the matching CHANGELOG.md section (without
 # its heading) followed by a pointer to the verification instructions.
 # Used by .github/workflows/release.yml; runnable locally:

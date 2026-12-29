@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Aggregate findings into a 0–100 risk score using noisy-OR (diminishing returns):
 //! `combined = 1 - Π(1 - severity_weight * confidence)`. Bounded, monotonic, and a
 //! single Critical always outranks a pile of Lows without any one finding saturating.

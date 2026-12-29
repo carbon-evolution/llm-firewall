@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Replace finding spans in text with typed tokens, e.g. "alice@acme.com" -> "‹EMAIL›".
 //! Overlapping spans merge into one masked region, labelled by the earliest-starting,
 //! longest span: every byte covered by any valid span is replaced.

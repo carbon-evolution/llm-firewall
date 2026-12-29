@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! Probe the content-moderation classifier (BeaverTails harmful-QA; labels
 //! index 0 = harmful, 1 = safe). Run with:
 //! `cargo run -p llm-firewall-core --features ml --release --example moderation_probe`

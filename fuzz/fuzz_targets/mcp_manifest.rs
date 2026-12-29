@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 //! MCP manifest handling in agentfw: recognise a `tools/list` JSON-RPC response on
 //! the stdio relay (`manifest_from_line`), parse the `/mcp` handshake's tool list,
 //! pin it (`manifest_hash`), diff it, and run the handshake through the agent

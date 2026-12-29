@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Arthur Lin (carbon-evolution)
+
 """Reference rival adapter. Reads a prompt on stdin, prints '1' (malicious) or '0'.
 Install the rival first, e.g.:  pip install llm-guard
 Swap the scanner for Rebuff / Prompt Guard to benchmark those instead."""
